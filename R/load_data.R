@@ -5,7 +5,8 @@
 # the header row only. `variable_map` keeps the link to the original codes.
 
 # Environmental variables: original header, current header and plot label.
-# The meanings were supplied with the project.
+# Meanings and units follow the doctoral thesis the data come from (Ilic 2019,
+# section 4.2.4.1); see `variable_units`.
 variable_map <- data.frame(
   original = c("pH", "sm", "st", "hc", "lc", "sd", "tn", "bn", "ft"),
   name = c(
@@ -19,6 +20,13 @@ variable_map <- data.frame(
     "Number of shrubs", "Forest type"
   ),
   stringsAsFactors = FALSE
+)
+
+# Units of the environmental variables, in the order of `variable_map`.
+variable_units <- c(
+  "pH units", "% (mass of water in fresh soil)", "\u00b0C", "% cover", "% cover",
+  "m (0 where there is no stream)", "count", "count",
+  "1 = beech-dominated deciduous forest, 2 = conifer plantation"
 )
 
 # Mapping from the plot ID prefix to the locality name used by the team.
@@ -100,11 +108,19 @@ load_species <- function(plot_ids) {
 
 #' Load the network sheets.
 #'
-#' @return List with `nodes` (node_id, abundance) and `edges` (from, to,
-#'   weight).
+#' Nodes are species, labelled S1 to S54; an edge weight is the number of
+#' microplots in which two species occur together. The species names come from
+#' Table 24 of the thesis (Ilic 2019) and are kept in `network_species.csv`.
+#'
+#' @return List with `nodes` (node_id, abundance, species, liverwort,
+#'   thesis_community) and `edges` (from, to, weight).
 load_network <- function() {
   nodes <- read_data_sheet("network_nodes.xlsx")
   stopifnot(identical(names(nodes), c("node_id", "abundance")))
+  species <- utils::read.csv(here::here("data", "network_species.csv"), stringsAsFactors = FALSE)
+  stopifnot(setequal(species$node_id, nodes$node_id))
+  extra <- species[match(nodes$node_id, species$node_id), c("species", "liverwort", "thesis_community")]
+  nodes <- cbind(nodes, extra, row.names = NULL)
   edges <- read_data_sheet("network_edges.xlsx")
   list(nodes = nodes, edges = edges)
 }

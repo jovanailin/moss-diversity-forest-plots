@@ -453,7 +453,12 @@ plot_network <- function(graph, membership, min_degree_label = 6, seed = 42) {
     degree = igraph::degree(graph),
     community = factor(membership, levels = community_levels)
   )
-  nodes$label <- ifelse(nodes$degree >= min_degree_label, nodes$id, "")
+  # Label well-connected nodes with the species name when it is known.
+  species <- igraph::vertex_attr(graph, "species")
+  names_or_ids <- if (is.null(species)) nodes$id else species
+  components <- igraph::components(graph)
+  in_pair <- components$csize[components$membership] == 2
+  nodes$label <- ifelse(nodes$degree >= min_degree_label | in_pair, names_or_ids, "")
   ends <- igraph::as_data_frame(graph, what = "edges")
   ends[c("x", "y")] <- nodes[match(ends$from, nodes$id), c("x", "y")]
   ends[c("xend", "yend")] <- nodes[match(ends$to, nodes$id), c("x", "y")]
@@ -469,7 +474,8 @@ plot_network <- function(graph, membership, min_degree_label = 6, seed = 42) {
     ) +
     halo_text(
       nodes, ggplot2::aes(x, y, label = label),
-      size = 2.9, fontface = "bold", box.padding = 0.3, point.padding = 0.25, min.segment.length = 0.3
+      size = 2.9, fontface = if (is.null(species)) "bold" else "italic",
+      box.padding = 0.3, point.padding = 0.25, min.segment.length = 0.3
     ) +
     ggplot2::scale_fill_manual(values = colours[as.character(community_levels)], name = "Community") +
     ggplot2::scale_size_area(max_size = 7.5, guide = "none") +

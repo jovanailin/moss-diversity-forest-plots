@@ -1,8 +1,11 @@
 # Ecological parameters and moss diversity in forest plots
 
-This repository holds a statistical analysis of moss communities in forest plots. We did
-it as a team of students, for a PhD student at the Faculty of Biology who collected the
-data.
+This repository holds a statistical analysis of moss communities in forest plots on
+Fruška Gora, a mountain in northern Serbia. We did it as a team of mathematics students,
+working directly on the doctoral research of Miloš Ilić at the Department of Biology and
+Ecology, Faculty of Sciences, University of Novi Sad, who collected the data
+([Ilić, 2019](#references)). A study of ground-floor bryophytes at seven forest sites on
+Fruška Gora was later published by [Ilić et al. (2023)](#references).
 
 The full report is in [`analysis.html`](analysis.html) (download it and open it in a
 browser; GitHub does not render HTML files). Its source is [`analysis.Rmd`](analysis.Rmd).
@@ -17,9 +20,11 @@ Which ecological parameters of a forest plot are associated with
 ## Data
 
 There are 35 sampling plots in seven localities, five plots per locality. For every plot
-we have nine environmental variables and the abundances of 55 moss species. Four
-localities belong to forest type 1 and three to forest type 2. A separate pair of sheets
-describes a weighted network with 54 nodes.
+we have nine environmental variables and the abundances of 55 species. The species are
+mostly mosses with a few liverworts, so "moss" here stands for bryophytes in general.
+Four localities belong to forest type 1 (beech-dominated deciduous forest) and three to
+forest type 2 (conifer plantation). A separate pair of sheets describes a species
+co-occurrence network with 54 nodes.
 
 | Locality | Code in plot IDs | Forest type | Plots |
 |---|---|---|---|
@@ -41,7 +46,7 @@ describes a weighted network with 54 nodes.
 | `environment_with_shannon.xlsx` | `EnvV.xlsx` | 35 x 11 | Same table plus a Shannon index column. This is the file the analysis reads |
 | `species_abundance.xlsx` | `Spec.xlsx` | 35 x 55 | Species abundances, plots in rows (same order as the environmental table), species in columns |
 | `species_abundance_working_copy.xlsx` | `Spec_1.xlsx` | 35 x 55, plus a second sheet | Copy of the species table; the second sheet is a working sheet with the first five plots and their column totals |
-| `network_nodes.xlsx` | `nodes.xlsx` | 54 x 2 | Network nodes with an abundance value |
+| `network_nodes.xlsx` | `nodes.xlsx` | 54 x 2 | Network nodes (species) with their mean cover |
 | `network_edges.xlsx` | `edges.xlsx` | 196 x 3 | Weighted edges; each connection is listed in both directions |
 
 The four environment files contain the same numbers, and so do the two species files.
@@ -59,22 +64,30 @@ No value, row or column was changed. The original files stay available in the gi
 | environment files | `plot_id` | blank in `Env.xlsx`, `A` in `Env2.xlsx` and `EnvV.xlsx` | Locality code plus plot number, for example `ST1` | text |
 | `environment_by_locality.xlsx` | `locality_code` | `site` | Locality code, for example `ST` | text |
 | environment files | `soil_ph` | `pH` | pH of the top soil layer | pH units |
-| environment files | `soil_moisture` | `sm` | Soil moisture | not recorded |
-| environment files | `soil_temperature` | `st` | Soil temperature | not recorded |
-| environment files | `herb_cover` | `hc` | Cover of herbaceous vascular plants | not recorded |
-| environment files | `litter_cover` | `lc` | Litter cover | not recorded |
-| environment files | `stream_distance` | `sd` | Distance from a stream | not recorded |
+| environment files | `soil_moisture` | `sm` | Moisture of the top 10 cm of soil | % (mass of water in fresh soil) |
+| environment files | `soil_temperature` | `st` | Temperature of the top 10 cm of soil | °C |
+| environment files | `herb_cover` | `hc` | Cover of herbaceous vascular plants | % cover |
+| environment files | `litter_cover` | `lc` | Litter cover | % cover |
+| environment files | `stream_distance` | `sd` | Distance from the plot centre to the nearest stream | m; 0 where there is no stream (see below) |
 | environment files | `tree_count` | `tn` | Number of woody plants | count |
 | environment files | `shrub_count` | `bn` | Number of shrubs | count |
-| environment files | `forest_type` | `ft` | Forest type | code 1 or 2, meaning not recorded |
+| environment files | `forest_type` | `ft` | Forest type | 1 = beech-dominated deciduous forest, 2 = conifer plantation |
 | `environment_with_shannon.xlsx` | `shannon_index` | `Shannon` | Shannon diversity index supplied with the data | natural-log units |
-| species files | 55 species columns, for example `Atr_und` | unchanged | Abundance of the species in the plot. Headers are abbreviated Latin names and were not edited (one has a stray space, `Eur _pul`, which the code removes when loading) | integer, 0 to 32; the sheets do not say whether these are counts or cover scores |
-| `network_nodes.xlsx` | `node_id` | `oznaka` (Serbian for "label") | Node label, `S1` to `S54` | text |
-| `network_nodes.xlsx` | `abundance` | `Abudance` | Abundance value of the node | not recorded |
-| `network_edges.xlsx` | `from`, `to` | unchanged | The two nodes of an edge | text |
-| `network_edges.xlsx` | `weight` | unchanged | Edge weight | not recorded |
+| species files | 55 species columns, for example `Atr_und` | unchanged | Abundance of the species in the plot. Headers are abbreviated Latin names and were not edited (one has a stray space, `Eur _pul`, which the code removes when loading) | integer, 0 to 32; percentage cover according to the thesis |
+| `network_nodes.xlsx` | `node_id` | `oznaka` (Serbian for "label") | Species code, `S1` to `S54`; names in `network_species.csv` | text |
+| `network_nodes.xlsx` | `abundance` | `Abudance` | Mean cover of the species in the microplots where it occurs with other species | % cover |
+| `network_edges.xlsx` | `from`, `to` | unchanged | The two species of an edge | text |
+| `network_edges.xlsx` | `weight` | unchanged | Number of 50 x 50 cm microplots in which the two species occur together | count |
+| `network_species.csv` | `node_id`, `species`, `liverwort`, `thesis_community` | new file | Species name for each network node, whether it is a liverwort, and its community in the thesis, from Table 24 of the thesis | text |
 
-The meanings of the environmental codes were supplied with the project. Units were never written down in the files, so I did not fill them in.
+The sheets carry no units. Meanings and units in this table come from the thesis, which
+describes how each variable was measured (Ilić, 2019, sections 4.2.4.1 and 4.2.5). In the
+thesis, the distance from a stream is a missing value where the forest has no stream
+(Vrdnik and Papratski Do). In these sheets those plots have 0, and so do all plots in
+Jazak and Kanov Breg and one plot in Lazin Vir. The thesis describes the forests of five
+of the seven localities: Strazilovo, Papratski Do and Lazin Vir are mixed deciduous forest
+dominated by beech, Dumbovo is pure beech forest and Vrdnik is a plantation of Austrian
+pine (*Pinus nigra*). Jazak and Kanov Breg are not described there.
 
 ## Methods
 
@@ -91,8 +104,9 @@ The meanings of the environmental codes were supplied with the project. Units we
   terms, adjusted R squared and variance inflation factors.
 - **NMDS and PERMANOVA** on Bray-Curtis dissimilarities as an unconstrained check of the
   CCA pattern, with a test of multivariate dispersion.
-- **Community detection** on the supplied network: label propagation over 200 seeds and
-  greedy modularity optimisation.
+- **Community detection** on the species co-occurrence network: label propagation over
+  200 seeds and greedy modularity optimisation, compared with the communities in the
+  thesis.
 
 Predictors are standardised, so model coefficients are changes per one standard
 deviation. Seeds are fixed (42) and permutation tests use 999 permutations.
@@ -150,7 +164,10 @@ both different and more uniform.
 
 **Network.** The network has 54 nodes and 98 distinct edges in three components (50, 2
 and 2 nodes). Label propagation gives 6 to 10 communities depending on the seed, most
-often 9 (119 of 200 runs). Greedy modularity optimisation gives 9 communities with
+often 9 (119 of 200 runs), as in the thesis. The two isolated pairs are *Abietinella
+abietina* with *Plagiothecium curvifolium* and *Rhytidiadelphus triquetrus* with
+*Dicranum scoparium*, the two communities the thesis found only in conifer forest.
+Greedy modularity optimisation gives 9 communities with
 modularity 0.50.
 
 ![CCA of the nine-variable model: plots, environmental variables and species](figures/cca_biplot.png)
@@ -190,7 +207,7 @@ R/
   glm.R                       GLMs, mixed model, VIF, dispersion, residual tests
   ordination.R                CCA, permutation tests, NMDS, PERMANOVA
   network.R                   network construction and community detection
-data/                         xlsx files (see the tables above)
+data/                         xlsx files and network_species.csv (see the tables above)
 data-raw/translate_data.R     header translation and verification script
 figures/                      figures written by the report (300 dpi)
 output/tables/                result tables written by the report (csv)
@@ -226,21 +243,37 @@ sorted by median Shannon index), blue is forest type 1 and orange is forest type
   plot-level p-values are too small.
 - Forest type, soil moisture, litter cover and tree count are confounded. The data are
   observational, so the associations are not evidence of cause.
-- Units are not recorded. Distance from a stream is 0 in 21 plots, including all plots
-  of four localities. If 0 means "no stream nearby", the variable mixes presence and
-  distance, and its positive effect should not be read literally.
+- Distance from a stream is 0 in 21 plots, including all plots of four localities. For
+  Vrdnik and Papratski Do the thesis says the forest has no stream, so there 0 means "no
+  stream". The variable mixes presence and distance, and its positive effect should not
+  be read literally.
+- Units, the meaning of forest type and the network definition come from the thesis, not
+  from the data files.
 - The residuals of the Gaussian model have a heavy lower tail (Shapiro-Wilk p = 0.009),
   so its confidence intervals are approximate.
 - Eight of the 55 species occur in a single plot, which makes their positions in the CCA
   unstable.
 - The Shannon column supplied with the data is slightly higher than the recomputed one
   in every plot (by 0.02 to 0.21). I could not find out why.
-- The repository does not say what the network nodes and edge weights represent, so the
-  communities are reported without an ecological interpretation.
+- The network is built from microplot records that are not in this repository, so it
+  cannot be rebuilt or checked from the plot-level data.
+
+## References
+
+Ilić, M. (2019). *Diverzitet, distribucija, diferencijacija mikrostaništa i struktura
+zajednica mahovina Fruške gore* [Diversity, distribution, microhabitat differentiation
+and community structure of the mosses of Fruška Gora]. Doctoral dissertation, Department
+of Biology and Ecology, Faculty of Sciences, University of Novi Sad.
+[PDF](https://nardus.mpn.gov.rs/bitstream/handle/123456789/11197/Disertacija.pdf)
+
+Ilić, M., Igić, R., Ćuk, M., Veljić, M., Radulović, S., Orlović, S., & Vukov, D. (2023).
+Environmental drivers of ground-floor bryophytes diversity in temperate forests.
+*Oecologia*, 202(2), 275–285. https://doi.org/10.1007/s00442-023-05391-0
 
 ## Authors
 
-The analysis was done by a team of students for a PhD student at the Faculty of Biology.
+The analysis was done by a team of mathematics students, as part of the doctoral
+research of Miloš Ilić.
 
 - Milica Stojaković
 - Marko Vukmirović

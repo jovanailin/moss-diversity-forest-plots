@@ -1,55 +1,55 @@
-"node","community"
-"S1",9
-"S2",9
-"S3",3
-"S4",3
-"S5",1
-"S6",1
-"S7",6
-"S8",2
-"S9",1
-"S10",6
-"S11",2
-"S12",5
-"S13",7
-"S14",7
-"S15",9
-"S16",4
-"S17",1
-"S18",7
-"S19",2
-"S20",7
-"S21",8
-"S22",9
-"S23",6
-"S24",1
-"S25",1
-"S26",8
-"S27",5
-"S28",3
-"S29",6
-"S30",1
-"S31",6
-"S32",6
-"S33",5
-"S34",1
-"S35",7
-"S36",2
-"S37",6
-"S38",3
-"S39",2
-"S40",5
-"S41",1
-"S42",3
-"S43",4
-"S44",1
-"S45",1
-"S46",1
-"S47",6
-"S48",1
-"S49",6
-"S50",3
-"S51",3
-"S52",6
-"S53",9
-"S54",7
+"node","species","community","thesis_community"
+"S1","Amblystegium serpens",9,"V"
+"S2","Anomodon attenuatus",9,"V"
+"S3","Anomodon viticulosus",3,"VI"
+"S4","Atrichum angustatum",3,"VII"
+"S5","Atrichum tenellum",1,"I"
+"S6","Atrichum undulatum",1,"I"
+"S7","Brachytheciastrum velutinum",6,"I"
+"S8","Brachythecium rutabulum",2,"I"
+"S9","Chiloscyphus pallescens",1,"I"
+"S10","Conocephalum conicum",6,"III"
+"S11","Ctenidium molluscum",2,"IV"
+"S12","Dicranella heteromalla",5,"I"
+"S13","Didymodon fallax",7,"II"
+"S14","Didymodon insulanus",7,"II"
+"S15","Eurhynchiastrum pulchellum",9,"V"
+"S16","Abietinella abietina",4,"VIII"
+"S17","Eurhynchium striatum",1,"I"
+"S18","Fissidens rivularis",7,"II"
+"S19","Fissidens dubius",2,"I"
+"S20","Fissidens taxifolius",7,"II"
+"S21","Rhytidiadelphus triquetrus",8,"IX"
+"S22","Hypnum andoi",9,"I"
+"S23","Hypnum callichroum",6,"III"
+"S24","Hypnum cupressiforme",1,"I"
+"S25","Polytrichum formosum",1,"I"
+"S26","Dicranum scoparium",8,"IX"
+"S27","Jungermannia atrovirens",5,"I"
+"S28","Jungermannia hyalina",3,"VII"
+"S29","Rhizomnium punctatum",6,"III"
+"S30","Leptobryum pyriforme",1,"I"
+"S31","Leskea polycarpa",6,"III"
+"S32","Lescuraea mutabilis",6,"I"
+"S33","Lophocolea heterophylla",5,"I"
+"S34","Metzgeria furcata",1,"I"
+"S35","Microeurhynchium pumilum",7,"II"
+"S36","Oxyrrhynchium schleicheri",2,"I"
+"S37","Pellia endiviifolia",6,"III"
+"S38","Physcomitrella patens",3,"VI"
+"S39","Plagiochila asplenioides",2,"IV"
+"S40","Plagiothecium cavifolium",5,"I"
+"S41","Plagiothecium denticulatum",1,"I"
+"S42","Plasteurhynchium meridionale",3,"VI"
+"S43","Plagiothecium curvifolium",4,"VIII"
+"S44","Pseudoleskeella catenulata",1,"I"
+"S45","Pseudoscleropodium purum",1,"I"
+"S46","Ptychostomum capillare",1,"I"
+"S47","Ptychostomum moravicum",6,"I"
+"S48","Pylaisia polyantha",1,"I"
+"S49","Porella platyphylla",6,"III"
+"S50","Sanionia uncinata",3,"VI"
+"S51","Seligeria donniana",3,"VII"
+"S52","Tortula muralis",6,"III"
+"S53","Tortula subulata",9,"V"
+"S54","Trichodon cylindricus",7,"II"

@@ -91,7 +91,7 @@ save_table <- function(x, name) utils::write.csv(x, here::here("output", "tables
 
 # Summary
 
-We analysed 35 forest plots from seven localities (five plots per locality) in which
+We analysed 35 forest plots from seven localities on Fruška Gora (five plots per locality) in which
 `r 55` moss species were recorded together with nine environmental variables. The question
 was which environmental conditions go together with moss diversity and with the species
 composition of the plots.
@@ -133,8 +133,12 @@ The short version of the results:
 
 ## Data
 
-The data were collected by a PhD student at the Faculty of Biology, and we received them
-as Excel sheets. Each row of the environmental table is one sampling plot. Plot IDs
+The data come from the doctoral research of Miloš Ilić on the bryophytes of Fruška Gora,
+a mountain in northern Serbia, at the Department of Biology and Ecology, Faculty of
+Sciences, University of Novi Sad (Ilić, 2019). He collected them in the field, and we, a
+team of mathematics students, received them as Excel sheets for the statistical analysis.
+A study of ground-floor bryophytes at seven forest sites on Fruška Gora was later published
+by Ilić et al. (2023). Each row of the environmental table is one sampling plot. Plot IDs
 combine a locality code and a plot number from 1 to 5.
 
 ```{r locality-table}
@@ -150,16 +154,26 @@ show_table(
 
 The species table has `r nrow(species)` rows (plots) and `r ncol(species)` columns
 (species, written as abbreviated codes such as `Atr_und`). Values are non-negative
-integers between `r min(species)` and `r max(species)`; the sheets do not say whether
-they are counts or cover scores, so we call them abundances.
+integers between `r min(species)` and `r max(species)`. In the thesis, abundance is the
+percentage cover of a species in the sampled area (Ilić, 2019, section 4.2.4.1); the sheets
+themselves do not say so, so we call the values abundances. The species include a few
+liverworts (for example `Lop_het`, *Lophocolea heterophylla*), so "moss" in this report
+stands for bryophytes in general.
 `r sum(colSums(species > 0) == 1)` species occur in a single plot, and the most frequent
 species occurs in `r max(colSums(species > 0))` plots. Forest type is constant within a
-locality: four localities are type 1 and three are type 2.
+locality: four localities are type 1 and three are type 2. Type 1 is beech-dominated
+deciduous forest and type 2 is conifer plantation. The thesis describes Strazilovo,
+Papratski Do and Lazin Vir as mixed deciduous forest dominated by beech, Dumbovo as pure
+beech forest and Vrdnik as a plantation of Austrian pine (*Pinus nigra*). Jazak and Kanov
+Breg are not described there; their code places them with Vrdnik, and the 2023 paper
+compares beech forests with conifer plantations.
 
-The environmental variables are listed below. The sheets originally carried short codes
-and no units. The column headers were translated to the English names shown here (by
-`data-raw/translate_data.R`, header row only), and the unit column says only what the
-repository states.
+The environmental variables are listed below. The sheets carry short codes and no units.
+The column headers were translated to the English names shown here (by
+`data-raw/translate_data.R`, header row only). Meanings and units are taken from the
+thesis, which describes how each variable was measured (Ilić, 2019, section 4.2.4.1):
+soil pH, moisture and temperature in the top 10 cm of soil, herb and litter cover as
+percentages, and the numbers of trees and shrubs counted on the plot.
 
 ```{r variable-table}
 variable_overview <- data.frame(
@@ -170,14 +184,16 @@ variable_overview <- data.frame(
     "Cover of herbaceous vascular plants", "Litter cover", "Distance from a stream",
     "Number of woody plants (trees)", "Number of shrubs", "Forest type (two categories)"
   ),
-  Unit = c(
-    "pH units", "not recorded", "not recorded", "not recorded", "not recorded",
-    "not recorded", "count", "count", "code 1 or 2"
-  ),
+  Unit = variable_units,
   check.names = FALSE
 )
 show_table(variable_overview, caption = "Environmental variables, with the original and the current column headers")
 ```
+
+In the thesis, distance from a stream is measured in metres from the plot centre to the
+nearest stream, and it is a missing value where the forest has no stream (Vrdnik and
+Papratski Do). In these sheets those plots have 0, and so do all plots in Jazak and Kanov
+Breg and one plot in Lazin Vir. We keep the values as supplied; see the limitations.
 
 The repository contains four copies of the environmental table and two of the species
 table. They hold the same numbers, which the code checks before anything else:
@@ -266,7 +282,7 @@ show_table(
 p <- add_titles(
   plot_by_locality(environment, numeric_predictors),
   title = "The three type 2 localities are drier, more litter-covered and denser",
-  subtitle = "Eight environmental variables in 35 plots. Points are plots, bars are locality medians. Units as recorded.",
+  subtitle = "Eight environmental variables in 35 plots. Points are plots, bars are locality medians. Units are listed in the table of environmental variables.",
   width = width_wide
 )
 save_figure(p, "environment_by_locality.png", width = width_wide, height = 5.6)
@@ -274,10 +290,10 @@ p
 ```
 
 Localities are listed in the same order in every figure: type 1 first, then type 2, each
-sorted by median Shannon index. Units are as recorded in the data sheets. The figure
+sorted by median Shannon index. The figure
 shows that most of the variation is between localities, and that the three
 type 2 localities (Vrdnik, Jazak, Kanov Breg) form a distinct group: dry soil, heavy
-litter cover, many woody plants, few shrubs and no recorded distance from a stream.
+litter cover, many woody plants, few shrubs and a stream distance of 0.
 
 ```{r forest-type-diversity}
 by_type <- aggregate(
@@ -339,7 +355,7 @@ strongest <- single[which.max(single$deviance_explained), ]
 p <- add_titles(
   plot_response_vs_predictors(environment, "shannon", numeric_predictors, single),
   title = sprintf("%s is the strongest single predictor of the Shannon index", variable_label(strongest$term)),
-  subtitle = "Each panel is a Gaussian GLM with one predictor (line with 95% band), 35 plots. Panels are ordered by R²; p-values are Holm-adjusted over nine tests. Predictor values are in the units recorded.",
+  subtitle = "Each panel is a Gaussian GLM with one predictor (line with 95% band), 35 plots. Panels are ordered by R²; p-values are Holm-adjusted over nine tests. Units are listed in the table of environmental variables.",
   width = width_wide
 )
 save_figure(p, "shannon_vs_predictors.png", width = width_wide, height = 5.4)
@@ -726,9 +742,23 @@ set.seed(21) # one reference run
 lp_original <- igraph::cluster_label_prop(graph, weights = igraph::E(graph)$weight)
 save_table(lp_runs, "label_propagation_runs")
 save_table(
-  data.frame(node = igraph::V(graph)$name, community = as.integer(igraph::membership(greedy))),
+  data.frame(
+    node = igraph::V(graph)$name, species = igraph::V(graph)$species,
+    community = as.integer(igraph::membership(greedy)),
+    thesis_community = igraph::V(graph)$thesis_community
+  ),
   "network_communities"
 )
+thesis_ari <- igraph::compare(
+  as.integer(igraph::membership(greedy)),
+  as.integer(factor(igraph::V(graph)$thesis_community)),
+  method = "adjusted.rand"
+)
+isolated_pairs <- lapply(
+  split(igraph::V(graph)$species, igraph::components(graph)$membership),
+  function(x) if (length(x) == 2) x
+)
+isolated_pairs <- Filter(Negate(is.null), isolated_pairs)
 ```
 
 The network sheets contain `r igraph::vcount(graph)` nodes (labelled S1 to S54, each
@@ -736,9 +766,14 @@ with an abundance value) and `r nrow(network$edges)` rows of weighted edges. Eve
 connection is listed twice, once in each direction, so the network has
 `r igraph::ecount(graph)` distinct undirected edges. It has
 `r length(component_sizes)` connected components (`r paste(component_sizes, collapse = ", ")` nodes).
-The sheets do not document what the nodes and edge weights stand for, and the node
-abundances cannot be derived from the species table (which has 55 species, not 54), so
-we describe the structure of the network without an ecological interpretation.
+The thesis explains the network (Ilić, 2019, section 4.2.5). Each node is a species of
+the forest floor. Two species are connected when they occur together in the same
+50 × 50 cm microplot, and the edge weight is the number of microplots in which they do.
+The node abundance is the mean cover of the species in the microplots where it occurs
+together with other species. The species names for S1 to S54 come from Table 24 of the
+thesis and are stored in `data/network_species.csv`. Because the network is built from
+microplot records, which are not in this repository, it cannot be derived from the
+plot-level species table (which also has 55 species, not 54).
 
 Label propagation starts with a unique label on every node and lets each node repeatedly
 adopt the label that carries the most edge weight among its neighbours, until labels stop
@@ -773,13 +808,20 @@ propagation runs. The two-node components are trivially their own communities. T
 agreement between this partition and the seed-21 label propagation partition is moderate
 (adjusted Rand index `r fmt(igraph::compare(lp_original, greedy, method = "adjusted.rand"))`).
 
+The thesis also reports nine communities from label propagation (Ilić, 2019, section
+5.2.6.1). The two isolated pairs are the same in both: *`r isolated_pairs[[1]][1]`* with
+*`r isolated_pairs[[1]][2]`*, and *`r isolated_pairs[[2]][1]`* with
+*`r isolated_pairs[[2]][2]`*. The thesis found these two communities only in conifer
+forest. The agreement between the greedy partition and the thesis communities as a whole
+has an adjusted Rand index of `r fmt(thesis_ari)`.
+
 ```{r network-plot, fig.width = 9, fig.height = 7.4, fig.cap = fig_caption("The supplied network coloured by community.")}
 small_pairs <- sum(igraph::sizes(greedy) == 2)
 p <- add_titles(
   plot_network(graph, igraph::membership(greedy), min_degree_label = 6, seed = seed),
   title = sprintf("The network splits into %s communities, %s of them isolated pairs", tolower(number_words[length(greedy)]), tolower(number_words[small_pairs])),
   subtitle = sprintf("%d nodes and %d weighted edges; communities from greedy modularity optimisation (modularity %.2f).", igraph::vcount(graph), igraph::ecount(graph), igraph::modularity(greedy)),
-  caption = sprintf("Nodes (S1 to S54) and edge weights are shown as supplied in the data; what they stand for is not documented. Node area is the supplied abundance value (%.1f to %.1f), line width the edge weight (%d to %d). Labels mark nodes with six or more connections.", min(network$nodes$abundance), max(network$nodes$abundance), min(network$edges$weight), max(network$edges$weight)),
+  caption = sprintf("Nodes are species; an edge joins two species found in the same 50 x 50 cm microplot. Node area is the mean cover of the species (%.1f to %.1f), line width the number of shared microplots (%d to %d). Species with six or more connections, and the two isolated pairs, are named.", min(network$nodes$abundance), max(network$nodes$abundance), min(network$edges$weight), max(network$edges$weight)),
   width = width_wide
 )
 save_figure(p, "network_communities.png", width = width_wide, height = 7.4)
@@ -818,10 +860,14 @@ p
 - **Confounding.** Forest type, moisture, litter cover and tree density are confounded
   by design. The data are observational, so none of the associations is evidence of a
   causal effect.
-- **Variable definitions.** Units are not recorded. Distance from a stream is 0 in 21
-  plots, including every plot in four localities; if 0 stands for "no stream nearby"
-  and not for "at the stream", the variable mixes two things and its positive effect
-  should not be read literally. The meaning of forest type codes 1 and 2 is not documented.
+- **Distance from a stream.** It is 0 in 21 plots, including every plot in four
+  localities. For Vrdnik and Papratski Do the thesis says the forest has no stream, so
+  there 0 stands for "no stream", not for "at the stream". The variable therefore mixes
+  the presence of a stream with its distance, and its positive effect should not be read
+  literally.
+- **Sources outside the sheets.** Units, the meaning of forest type and the network
+  definition come from the thesis, not from the data files. The thesis describes five of
+  the seven localities; Jazak and Kanov Breg are not in it.
 - **Model assumptions.** The Gaussian model for the Shannon index has residuals with a
   heavy lower tail. The Shannon index is bounded at zero and one plot sits on that bound.
 - **Rare species.** `r sum(colSums(species > 0) == 1)` of the 55 species occur in one
@@ -829,8 +875,20 @@ p
   of rare species in the biplot are unstable.
 - **Shannon column.** The supplied Shannon values differ slightly from those recomputed
   from the species table, for a reason we could not determine.
-- **Network.** What the network nodes and weights represent is not documented in the
-  repository, so the community structure is reported without interpretation.
+- **Network.** The network comes from microplot records that are not in this
+  repository, so it cannot be rebuilt or checked from the plot-level data.
+
+# References
+
+Ilić, M. (2019). *Diverzitet, distribucija, diferencijacija mikrostaništa i struktura
+zajednica mahovina Fruške gore* [Diversity, distribution, microhabitat differentiation
+and community structure of the mosses of Fruška Gora]. Doctoral dissertation, Department
+of Biology and Ecology, Faculty of Sciences, University of Novi Sad.
+<https://nardus.mpn.gov.rs/bitstream/handle/123456789/11197/Disertacija.pdf>
+
+Ilić, M., Igić, R., Ćuk, M., Veljić, M., Radulović, S., Orlović, S., & Vukov, D. (2023).
+Environmental drivers of ground-floor bryophytes diversity in temperate forests.
+*Oecologia*, 202(2), 275–285. <https://doi.org/10.1007/s00442-023-05391-0>
 
 # Reproducibility
 
