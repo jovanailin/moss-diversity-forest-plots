@@ -74,8 +74,7 @@ No value, row or column was changed. The original files stay available in the gi
 | `network_edges.xlsx` | `from`, `to` | unchanged | The two nodes of an edge | text |
 | `network_edges.xlsx` | `weight` | unchanged | Edge weight | not recorded |
 
-The meanings of the environmental codes come from the axis labels in the first version
-of the report. Units were never written down in the files, so I did not fill them in.
+The meanings of the environmental codes were supplied with the project. Units were never written down in the files, so I did not fill them in.
 
 ## Methods
 

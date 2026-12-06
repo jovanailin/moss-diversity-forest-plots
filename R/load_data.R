@@ -5,7 +5,7 @@
 # the header row only. `variable_map` keeps the link to the original codes.
 
 # Environmental variables: original header, current header and plot label.
-# The meanings come from the axis labels of the first version of the report.
+# The meanings were supplied with the project.
 variable_map <- data.frame(
   original = c("pH", "sm", "st", "hc", "lc", "sd", "tn", "bn", "ft"),
   name = c(

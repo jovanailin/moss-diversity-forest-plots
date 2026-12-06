@@ -245,7 +245,7 @@ and a dispersion test checks whether a difference could come from unequal spread
 of different centroids.
 
 **Network.** The data include a weighted network (nodes and edges). We detect groups of
-densely connected nodes with label propagation, as in the first version, and compare it
+densely connected nodes with label propagation and compare it
 with a deterministic modularity method.
 
 Random seeds are fixed (seed `r seed`), and permutation tests use `r n_permutations`
@@ -557,7 +557,7 @@ The first DCA axis is `r fmt(dca_length, 1)` standard deviation units long, well
 the usual threshold of 4, so species turn over completely along the main gradient and a
 unimodal method such as CCA is appropriate.
 
-The model from the first version uses all nine environmental variables. They account
+The full model uses all nine environmental variables. They account
 for `r fmt(100 * cca_summary$proportion_constrained[1], 1)`% of the total inertia. With
 nine constraints and 35 plots that raw share is inflated; the adjusted value is
 `r fmt(100 * cca_summary$adjusted_r_squared[1], 1)`%. The model as a whole is supported
@@ -722,7 +722,7 @@ component_sizes <- sort(igraph::components(graph)$csize, decreasing = TRUE)
 lp_runs <- label_propagation_runs(graph, seeds = 1:200)
 lp_counts <- as.data.frame(table(communities = lp_runs$communities), responseName = "runs")
 greedy <- detect_communities(graph)
-set.seed(21) # the seed used in the first version
+set.seed(21) # one reference run
 lp_original <- igraph::cluster_label_prop(graph, weights = igraph::E(graph)$weight)
 save_table(lp_runs, "label_propagation_runs")
 save_table(
@@ -761,8 +761,8 @@ Over 200 seeds, label propagation returns between `r min(lp_runs$communities)` a
 `r max(lp_runs$communities)` communities, most often
 `r lp_counts$communities[which.max(lp_counts$runs)]`
 (`r max(lp_counts$runs)` of 200 runs), with modularity between
-`r fmt(min(lp_runs$modularity))` and `r fmt(max(lp_runs$modularity))`. The seed used in
-the first version (21) gives `r length(lp_original)` communities with modularity
+`r fmt(min(lp_runs$modularity))` and `r fmt(max(lp_runs$modularity))`. A single run
+with seed 21 gives `r length(lp_original)` communities with modularity
 `r fmt(igraph::modularity(lp_original))`.
 
 For a result that does not depend on a seed we use greedy modularity optimisation, which
@@ -831,27 +831,6 @@ p
   from the species table, for a reason we could not determine.
 - **Network.** What the network nodes and weights represent is not documented in the
   repository, so the community structure is reported without interpretation.
-
-# What changed from the first version
-
-The first version of this report was written in Serbian as a student project. This
-version was refactored and extended by Jovana Ilin. The scientific content is kept; the
-table lists what was corrected.
-
-| Topic | First version | This version | Effect on conclusions |
-|---|---|---|---|
-| GLM direction | Plots regressed each environmental variable on the Shannon index (index on the horizontal axis) | Shannon index is the response in every model | None on the sign of the relations; slopes now have the intended meaning |
-| GLM output | Only fitted lines on scatter plots; no coefficients, intervals or tests | Coefficients per SD with 95% CI, R², Holm-adjusted p-values | Moisture effect confirmed; pH effect not robust; herb cover effect not supported |
-| Multiple predictors | Each variable on its own | Collinearity checked (VIF), six-predictor model, random intercept for locality | Moisture, litter, tree count and forest type cannot be separated |
-| Count response | Not modelled | Poisson GLM for richness with dispersion check | Same pattern as for the Shannon index |
-| CCA name | Described as canonical correlation analysis | Described as canonical correspondence analysis, which is what `vegan::cca` fits | None |
-| CCA inference | No tests; raw constrained share only | Permutation tests for model, axes and terms; adjusted R²; VIF | Model supported; raw 62.7% reduced to an adjusted value |
-| CCA eigenvalues | Typed into the code by hand | Taken from the fitted model | None |
-| CCA coefficients | Bar chart of regression coefficients on unstandardised variables | Biplot scores | Avoids comparing coefficients across different units |
-| CCA biplot | Scores drawn with two different scalings and an arbitrary multiplier | One scaling for plots, species and arrows | None |
-| Label propagation | One run with one seed; reciprocal edges loaded as parallel edges | 200 seeds, duplicates collapsed, deterministic comparison method | Nine communities remains the typical answer |
-| Data files | Short codes as column headers, mixed file names | English file names and column headers; header row translated by a script, all data cells verified identical | None |
-| File paths | Files read from the working directory, not from `data/` | `here::here()` relative to the project root | Report now runs from a clean clone |
 
 # Reproducibility
 
