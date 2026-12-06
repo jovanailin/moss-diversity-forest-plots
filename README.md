@@ -2,10 +2,7 @@
 
 This repository holds a statistical analysis of moss communities in forest plots. We did
 it as a team of students, for a PhD student at the Faculty of Biology who collected the
-data. The first version was a single R Markdown file written in Serbian. I later
-refactored it into a reproducible project, translated it to English, checked the
-statistics and added the parts a research reader would expect (tests, intervals,
-diagnostics, limitations).
+data.
 
 The full report is in [`analysis.html`](analysis.html) (download it and open it in a
 browser; GitHub does not render HTML files). Its source is [`analysis.Rmd`](analysis.Rmd).
