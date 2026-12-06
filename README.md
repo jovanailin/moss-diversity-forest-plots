@@ -157,7 +157,7 @@ and 2 nodes). Label propagation gives 6 to 10 communities depending on the seed,
 often 9 (119 of 200 runs). Greedy modularity optimisation gives 9 communities with
 modularity 0.50.
 
-![CCA biplot](figures/cca_biplot.png)
+![CCA of the nine-variable model: plots, environmental variables and species](figures/cca_biplot.png)
 
 ![Model coefficients for the Shannon index](figures/shannon_model_coefficients.png)
 
@@ -176,7 +176,7 @@ modularity 0.50.
 | Unconstrained check | None | NMDS, PERMANOVA and a dispersion test | Supports the CCA pattern |
 | Label propagation | One run with one seed; each edge loaded twice | 200 seeds, duplicate edges collapsed, a deterministic method for comparison | Nine communities remains the typical answer |
 | Shannon index | Column supplied with the data | Recomputed from the species table (r = 0.999 with the supplied column) | No |
-| Report size | About 5 MB of HTML with interactive widgets | 2.8 MB of HTML with static figures | No |
+| Report size | About 5 MB of HTML with interactive widgets | 2.8 MB of HTML with static figures, numbered tables and a floating table of contents | No |
 
 ## How to reproduce
 
@@ -204,15 +204,16 @@ the original files.
 analysis.Rmd                  report source
 analysis.html                 rendered report
 R/
-  plot_theme.R                colours, ggplot theme, figure saving
+  plot_theme.R                colours, ggplot theme, titles, figure saving
+  figures.R                   all figure functions
   load_data.R                 data loading, variable and locality mappings, consistency check
-  descriptive.R               summary statistics, diversity indices, descriptive plots
-  glm.R                       GLMs, mixed model, VIF, dispersion, diagnostics, coefficient plots
+  descriptive.R               summary statistics and diversity indices
+  glm.R                       GLMs, mixed model, VIF, dispersion, residual tests
   ordination.R                CCA, permutation tests, NMDS, PERMANOVA
   network.R                   network construction and community detection
 data/                         xlsx files (see the tables above)
 data-raw/translate_data.R     header translation and verification script
-figures/                      figures written by the report
+figures/                      figures written by the report (300 dpi)
 output/tables/                result tables written by the report (csv)
 DESCRIPTION                   list of required packages
 renv.lock                     exact package versions
@@ -222,17 +223,20 @@ renv.lock                     exact package versions
 
 | File | What it shows |
 |---|---|
-| `environment_by_locality.png` | Box plots of the eight numeric environmental variables by locality |
-| `diversity_by_locality.png` | Species richness and Shannon index by locality |
-| `predictor_correlations.png` | Correlation matrix of the nine predictors |
-| `shannon_vs_predictors.png` | Shannon index against each predictor with a GLM fit |
+| `environment_by_locality.png` | The eight numeric environmental variables by locality: the five plots and the locality median |
+| `diversity_by_locality.png` | Species richness and Shannon index by locality: the five plots and the locality median |
+| `predictor_correlations.png` | Lower triangle of the correlation matrix of the nine predictors, with the correlated block outlined |
+| `shannon_vs_predictors.png` | Shannon index against each predictor with a single-predictor GLM fit, R squared and Holm-adjusted p-value |
 | `shannon_model_coefficients.png` | Effects per SD with 95% CI: single-predictor, six-predictor GLM and mixed model |
 | `shannon_model_diagnostics.png` | Residuals against fitted values and normal Q-Q plot |
 | `cca_axes.png` | Share of total inertia per constrained axis, with permutation support |
-| `cca_biplot.png` | CCA biplot of plots, species and environmental variables |
-| `nmds.png` | NMDS of the plots with fitted environmental vectors |
+| `cca_biplot.png` | CCA in three panels with the same axes: plots, environmental variables, species |
+| `nmds.png` | NMDS in two panels with the same axes: plots, fitted environmental variables |
 | `label_propagation_stability.png` | Number of communities found by label propagation over 200 seeds |
 | `network_communities.png` | The network coloured by community |
+
+In every figure the localities are in the same order (type 1 first, then type 2, each
+sorted by median Shannon index), blue is forest type 1 and orange is forest type 2.
 
 ## Limitations
 

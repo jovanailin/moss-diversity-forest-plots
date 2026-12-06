@@ -6,29 +6,47 @@ output:
   html_document:
     toc: true
     toc_depth: 2
-    theme: null
+    toc_float:
+      collapsed: false
+      smooth_scroll: false
+    theme: default
     highlight: null
+    fig_caption: true
     self_contained: true
-    df_print: kable
 ---
 
 ```{=html}
 <style>
-body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 880px; margin: 2em auto; padding: 0 1em; line-height: 1.55; color: #2b3138; }
-h1, h2, h3 { color: #3b6ea5; }
-table { border-collapse: collapse; margin: 1em 0; font-size: 0.92em; }
-th, td { border-bottom: 1px solid #e6e9ed; padding: 4px 10px; text-align: left; }
-th { border-bottom: 2px solid #9aa5b1; }
+body { font-size: 16px; line-height: 1.6; color: #1f2933; }
+.main-container { max-width: 1180px; }
+h1, h2, h3 { color: #1f2933; font-weight: 600; }
+h1 { font-size: 1.75em; margin-top: 1.8em; padding-bottom: 0.25em; border-bottom: 2px solid #3b6ea5; }
+h1.title { font-size: 2.1em; border-bottom: none; margin-top: 0.6em; }
+h2 { font-size: 1.3em; margin-top: 1.5em; }
+h3.subtitle { font-size: 1.1em; color: #52606d; font-weight: 400; margin-top: 0; }
+h4.author { font-size: 1em; color: #52606d; font-weight: 400; }
+a { color: #3b6ea5; }
+.list-group-item.active, .list-group-item.active:focus, .list-group-item.active:hover { background-color: #3b6ea5; border-color: #3b6ea5; }
+.tocify { border-radius: 4px; font-size: 0.92em; }
 img { max-width: 100%; height: auto; }
-code { background: #f3f5f7; padding: 1px 4px; border-radius: 3px; }
-caption { caption-side: top; text-align: left; font-weight: 600; padding-bottom: 4px; }
+.figure { margin: 1.6em 0 1.8em 0; }
+p.caption { color: #52606d; font-size: 0.9em; margin-top: 0.5em; }
+table { font-size: 0.92em; }
+table.table { width: auto; margin: 1.2em 0 1.6em 0; }
+table.table > thead > tr > th { border-bottom: 2px solid #9aa5b1; color: #1f2933; }
+table.table > tbody > tr > td { border-top: 1px solid #e4e7eb; }
+caption { color: #52606d; font-size: 0.95em; text-align: left; caption-side: top; }
+code { color: #1f2933; background: #f3f5f7; }
 </style>
 ```
 
 ```{r setup, include = FALSE}
+# Figures in the HTML are drawn at 96 dpi x 2 (retina), so they are sharp and
+# shown at their natural size. The copies in figures/ are saved at 300 dpi.
 knitr::opts_chunk$set(
   echo = FALSE, message = FALSE, warning = FALSE,
-  dpi = 110, fig.align = "center", dev = "png"
+  dpi = 96, fig.retina = 2, fig.align = "left",
+  dev = if (requireNamespace("ragg", quietly = TRUE)) "ragg_png" else "png"
 )
 library(ggplot2)
 
@@ -45,7 +63,29 @@ set.seed(seed)
 # Formatting helpers for inline numbers and tables.
 fmt <- function(x, digits = 2) formatC(x, format = "f", digits = digits)
 fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
-show_table <- function(x, caption = NULL, digits = 3) knitr::kable(x, caption = caption, digits = digits, row.names = FALSE)
+
+# Numbered captions for tables and figures.
+counters <- new.env()
+counters$table <- 0
+counters$figure <- 0
+fig_caption <- function(text) {
+  counters$figure <- counters$figure + 1
+  sprintf("Figure %d. %s", counters$figure, text)
+}
+show_table <- function(x, caption = NULL, digits = 3) {
+  if (!is.null(caption)) {
+    counters$table <- counters$table + 1
+    caption <- sprintf("Table %d. %s", counters$table, caption)
+  }
+  kableExtra::kable_styling(
+    knitr::kable(x, format = "html", caption = caption, digits = digits, row.names = FALSE),
+    bootstrap_options = c("hover", "condensed"), full_width = FALSE, position = "left"
+  )
+}
+
+# Figure widths in inches: single and wide.
+width_single <- 7.5
+width_wide <- 9
 save_table <- function(x, name) utils::write.csv(x, here::here("output", "tables", paste0(name, ".csv")), row.names = FALSE)
 ```
 
@@ -60,6 +100,7 @@ composition of the plots.
 environment <- load_environment()
 species <- load_species(environment$plot_id)
 environment <- add_diversity(environment, species)
+environment <- add_locality_order(environment) # display order only
 consistency <- check_data_consistency()
 stopifnot(all(consistency$identical))
 
@@ -221,28 +262,40 @@ show_table(
 )
 ```
 
-```{r environment-by-locality, fig.width = 9.5, fig.height = 5.5}
-p <- plot_by_locality(environment, numeric_predictors)
-save_figure(p, "environment_by_locality.png", width = 9.5, height = 5.5)
+```{r environment-by-locality, fig.width = 9, fig.height = 5.6, fig.cap = fig_caption("Environmental variables by locality.")}
+p <- add_titles(
+  plot_by_locality(environment, numeric_predictors),
+  title = "The three type 2 localities are drier, more litter-covered and denser",
+  subtitle = "Eight environmental variables in 35 plots. Points are plots, bars are locality medians. Units as recorded.",
+  width = width_wide
+)
+save_figure(p, "environment_by_locality.png", width = width_wide, height = 5.6)
 p
 ```
 
-The box plots show that most of the variation is between localities, and that the three
+Localities are listed in the same order in every figure: type 1 first, then type 2, each
+sorted by median Shannon index. Units are as recorded in the data sheets. The figure
+shows that most of the variation is between localities, and that the three
 type 2 localities (Vrdnik, Jazak, Kanov Breg) form a distinct group: dry soil, heavy
 litter cover, many woody plants, few shrubs and no recorded distance from a stream.
-
-```{r diversity-by-locality, fig.width = 8, fig.height = 3.6}
-p <- plot_by_locality(environment, c("richness", "shannon")) +
-  facet_wrap(~variable, scales = "free_y", ncol = 2)
-save_figure(p, "diversity_by_locality.png", width = 8, height = 3.6)
-p
-```
 
 ```{r forest-type-diversity}
 by_type <- aggregate(
   environment[, c("richness", "shannon")],
   list(forest_type = environment$forest_type), mean
 )
+richness_ratio <- by_type$richness[1] / by_type$richness[2]
+```
+
+```{r diversity-by-locality, fig.width = 7.5, fig.height = 3.9, fig.cap = fig_caption("Species richness and Shannon index by locality.")}
+p <- add_titles(
+  plot_by_locality(environment, c("richness", "shannon"), ncol = 2),
+  title = sprintf("Type 1 plots hold about %s times as many species as type 2", c("two", "three", "four", "five")[round(richness_ratio) - 1]),
+  subtitle = "Moss species richness and Shannon index in 35 plots. Points are plots, bars are locality medians.",
+  width = width_single
+)
+save_figure(p, "diversity_by_locality.png", width = width_single, height = 3.9)
+p
 ```
 
 Type 1 plots hold on average `r fmt(by_type$richness[1], 1)` species
@@ -251,11 +304,20 @@ Type 1 plots hold on average `r fmt(by_type$richness[1], 1)` species
 
 ## Collinearity among the predictors
 
-```{r correlations, fig.width = 7.5, fig.height = 5.8}
+```{r correlations, fig.width = 9, fig.height = 5.8, fig.cap = fig_caption("Pearson correlations among the predictors.")}
 correlation_data <- environment
 correlation_data$forest_type <- as.numeric(correlation_data$forest_type == "Type 2")
-p <- plot_correlation_matrix(correlation_data, all_predictors)
-save_figure(p, "predictor_correlations.png", width = 7.5, height = 5.8)
+correlation_order <- c(
+  "soil_moisture", "litter_cover", "tree_count", "forest_type", "soil_ph",
+  "shrub_count", "stream_distance", "soil_temperature", "herb_cover"
+)
+p <- add_titles(
+  plot_correlation_matrix(correlation_data, correlation_order),
+  title = "Soil moisture, litter cover, woody plants and forest type form one correlated block",
+  subtitle = "Pearson correlations among the nine predictors, 35 plots. Cells with |r| of 0.7 or more are outlined. Forest type is coded 0 for type 1 and 1 for type 2.",
+  width = width_wide
+)
+save_figure(p, "predictor_correlations.png", width = width_wide, height = 5.8)
 p
 correlation_matrix <- cor(correlation_data[, all_predictors])
 ```
@@ -271,9 +333,16 @@ Any model that contains all of them cannot separate their effects.
 
 ## One predictor at a time
 
-```{r single-predictor-plot, fig.width = 9.5, fig.height = 5}
-p <- plot_response_vs_predictors(environment, "shannon", numeric_predictors)
-save_figure(p, "shannon_vs_predictors.png", width = 9.5, height = 5)
+```{r single-predictor-plot, fig.width = 9, fig.height = 5.4, fig.cap = fig_caption("Shannon index against each numeric predictor.")}
+single <- fit_single_predictor_models(environment_z, "shannon", all_predictors)
+strongest <- single[which.max(single$deviance_explained), ]
+p <- add_titles(
+  plot_response_vs_predictors(environment, "shannon", numeric_predictors, single),
+  title = sprintf("%s is the strongest single predictor of the Shannon index", variable_label(strongest$term)),
+  subtitle = "Each panel is a Gaussian GLM with one predictor (line with 95% band), 35 plots. Panels are ordered by R²; p-values are Holm-adjusted over nine tests. Predictor values are in the units recorded.",
+  width = width_wide
+)
+save_figure(p, "shannon_vs_predictors.png", width = width_wide, height = 5.4)
 p
 ```
 
@@ -283,7 +352,6 @@ predictor (for forest type, the difference type 2 minus type 1), with Holm-adjus
 p-values for the nine tests.
 
 ```{r single-predictor-table}
-single <- fit_single_predictor_models(environment_z, "shannon", all_predictors)
 save_table(single, "shannon_single_predictor_models")
 single_show <- data.frame(
   Predictor = variable_label(single$term),
@@ -357,16 +425,20 @@ rc <- function(term, col) reduced_coefs[reduced_coefs$term == term, col]
 mc <- function(term, col) mixed$coefficients[mixed$coefficients$term == term, col]
 ```
 
-```{r coefficient-plot, fig.width = 8, fig.height = 4.5}
+```{r coefficient-plot, fig.width = 7.5, fig.height = 5, fig.cap = fig_caption("Effects on the Shannon index in three models.")}
 coefficient_plot_data <- rbind(
   cbind(single[single$term %in% reduced_predictors, c("term", "estimate", "conf_low", "conf_high")], model = "One predictor at a time"),
   cbind(reduced_coefs[, c("term", "estimate", "conf_low", "conf_high")], model = "Six predictors, GLM"),
-  cbind(mixed$coefficients[, c("term", "estimate", "conf_low", "conf_high")], model = "Six predictors, locality random intercept")
+  cbind(mixed$coefficients[, c("term", "estimate", "conf_low", "conf_high")], model = "Six predictors, mixed model")
 )
 coefficient_plot_data$model <- factor(coefficient_plot_data$model, levels = unique(coefficient_plot_data$model))
-p <- plot_coefficients(coefficient_plot_data, "Change in Shannon index per 1 SD of the predictor (95% CI)") +
-  guides(colour = guide_legend(nrow = 3), shape = guide_legend(nrow = 3))
-save_figure(p, "shannon_model_coefficients.png", width = 8, height = 4.5)
+p <- add_titles(
+  plot_coefficients(coefficient_plot_data, "Change in Shannon index per 1 SD of the predictor", order_by = "Six predictors, GLM"),
+  title = "Soil moisture keeps the largest effect in the joint models",
+  subtitle = "Change in the Shannon index for an increase of one standard deviation in each predictor, with 95% confidence intervals; 35 plots.",
+  width = width_single
+)
+save_figure(p, "shannon_model_coefficients.png", width = width_single, height = 5)
 p
 ```
 
@@ -391,9 +463,14 @@ and the shrub and stream-distance effects keep their sign and size.
 
 ## Diagnostics
 
-```{r diagnostics, fig.width = 8, fig.height = 3.8}
-p <- plot_glm_diagnostics(reduced_model, labels = environment$plot_id)
-save_figure(p, "shannon_model_diagnostics.png", width = 8, height = 3.8)
+```{r diagnostics, fig.width = 7.5, fig.height = 4.1, fig.cap = fig_caption("Residual diagnostics of the six-predictor Gaussian GLM.")}
+p <- add_titles(
+  plot_glm_diagnostics(reduced_model, labels = environment$plot_id),
+  title = "The residuals have a heavier lower tail than a normal distribution",
+  subtitle = "Six-predictor Gaussian GLM for the Shannon index, 35 plots. The three plots with the largest residuals are labelled.",
+  width = width_single
+)
+save_figure(p, "shannon_model_diagnostics.png", width = width_single, height = 4.1)
 p
 residual_tests <- gaussian_residual_tests(reduced_model)
 residual_tests_no_j5 <- gaussian_residual_tests(no_j5_model)
@@ -459,6 +536,7 @@ tell the same story.
 dca_length <- gradient_length(species)
 cca_full <- fit_cca(species, environment, all_predictors)
 cca_reduced <- fit_cca(species, environment, reduced_predictors)
+set.seed(seed) # the adjusted R squared is permutation-based
 cca_summary <- rbind(
   cbind(model = "All nine constraints", cca_fit_summary(cca_full)),
   cbind(model = "Six constraints", cca_fit_summary(cca_reduced))
@@ -486,11 +564,18 @@ nine constraints and 35 plots that raw share is inflated; the adjusted value is
 by the permutation test (pseudo-F = `r fmt(tests_full$overall$f)`,
 p = `r fmt_p(tests_full$overall$p_value)`).
 
-```{r cca-axes, fig.width = 7, fig.height = 3.8}
+```{r cca-axes, fig.width = 7.5, fig.height = 4.2, fig.cap = fig_caption("Constrained axes of the nine-variable CCA.")}
 axis_table <- cbind(cca_axis_table(cca_full), pseudo_f = tests_full$axes$f, p_value = tests_full$axes$p_value)
 save_table(axis_table, "cca_full_axes")
-p <- plot_cca_axes(cca_full, tests_full$axes)
-save_figure(p, "cca_axes.png", width = 7, height = 3.8)
+number_words <- c("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
+n_supported <- sum(cumprod(axis_table$p_value < 0.05))
+p <- add_titles(
+  plot_cca_axes(cca_full, tests_full$axes),
+  title = sprintf("%s of the %s constrained axes are supported by permutation tests", number_words[n_supported], tolower(number_words[nrow(axis_table)])),
+  subtitle = sprintf("CCA with nine environmental variables, 35 plots. Share of total inertia per axis; forward tests with %d permutations.", n_permutations),
+  width = width_single
+)
+save_figure(p, "cca_axes.png", width = width_single, height = 4.2)
 p
 show_table(
   setNames(axis_table, c("Axis", "Eigenvalue", "Share of total inertia", "Cumulative share", "Pseudo-F", "Permutation p")),
@@ -502,9 +587,15 @@ The first axis carries `r fmt(100 * axis_table$proportion_of_total[1], 1)`% of t
 inertia and the second `r fmt(100 * axis_table$proportion_of_total[2], 1)`%. The forward
 permutation tests support the first `r sum(cumprod(axis_table$p_value < 0.05))` axes.
 
-```{r cca-biplot, fig.width = 8.5, fig.height = 6.5}
-p <- plot_cca_biplot(cca_full, environment, species, n_species = 12)
-save_figure(p, "cca_biplot.png", width = 8.5, height = 6.5)
+```{r cca-biplot, fig.width = 9, fig.height = 5.6, fig.cap = fig_caption("CCA of the nine-variable model: plots, environmental variables and species on the same axes.")}
+p <- add_titles(
+  plot_cca_biplot(cca_full, environment, species, n_species = 10),
+  title = "The first CCA axis separates the two forest types",
+  subtitle = "CCA with nine environmental variables, 35 plots and 55 species (scaling 2). Shaded areas enclose the plots of each forest type; names mark locality centroids.",
+  caption = "The three panels share the same axes. In the species panel the ten most abundant species are labelled. Arrows are rescaled by a common factor; their direction and relative length carry the meaning.",
+  width = width_wide
+)
+save_figure(p, "cca_biplot.png", width = width_wide, height = 5.6)
 p
 biplot_scores <- as.data.frame(vegan::scores(cca_full, display = "bp", choices = 1:2, scaling = "species"))
 biplot_scores <- cbind(variable = variable_label(sub("Type 2$", "", rownames(biplot_scores))), biplot_scores)
@@ -512,9 +603,9 @@ save_table(biplot_scores, "cca_full_biplot_scores")
 bs <- function(v, axis) biplot_scores[biplot_scores$variable == v, axis]
 ```
 
-Points are plots, coloured by forest type; boxed labels mark the locality centroids;
-crosses are species, with the twelve most abundant labelled; arrows are the environmental
-variables. The first axis is the forest-type contrast: it separates the three type 2
+The three panels share the same axes. The first shows the plots, coloured by forest type,
+with locality names at the centroids; the second the environmental variables as arrows;
+the third the species, with the ten most abundant labelled. The first axis is the forest-type contrast: it separates the three type 2
 localities, on the side of high litter cover and many woody plants, from the four type 1
 localities on the side of high soil moisture (biplot scores on axis 1: forest type
 `r fmt(bs("Forest type", "CCA1"))`, litter cover `r fmt(bs("Litter cover", "CCA1"))`,
@@ -571,11 +662,17 @@ between localities.
 
 # Unconstrained ordination and PERMANOVA
 
-```{r nmds, fig.width = 8, fig.height = 5.8}
+```{r nmds, fig.width = 9, fig.height = 4.6, fig.cap = fig_caption("NMDS of the plots, and the environmental variables fitted to it afterwards.")}
 nmds <- run_nmds(species, seed)
 nmds_vectors <- fit_nmds_vectors(nmds, environment, numeric_predictors, n_permutations, seed)
-p <- plot_nmds(nmds, environment, nmds_vectors)
-save_figure(p, "nmds.png", width = 8, height = 5.8)
+p <- add_titles(
+  plot_nmds(nmds, environment, nmds_vectors),
+  title = "Without the environmental data, the plots still split by forest type",
+  subtitle = sprintf("NMDS on Bray-Curtis dissimilarities, 35 plots, stress = %.3f. Shaded areas enclose the plots of each forest type; names mark locality centroids.", nmds$stress),
+  caption = "Both panels share the same axes. Arrows are environmental variables fitted to the finished map; they did not shape it. Arrow length is rescaled by a common factor.",
+  width = width_wide
+)
+save_figure(p, "nmds.png", width = width_wide, height = 4.6)
 p
 vector_table <- data.frame(
   variable = variable_label(names(nmds_vectors$vectors$r)),
@@ -648,14 +745,15 @@ adopt the label that carries the most edge weight among its neighbours, until la
 changing. Nodes that end with the same label form a community. The update order and the
 tie-breaking are random, so the result depends on the seed.
 
-```{r label-propagation-stability, fig.width = 6.5, fig.height = 3.6}
-p <- ggplot(lp_counts, aes(communities, runs)) +
-  geom_col(fill = palette_project[["main"]], width = 0.7) +
-  geom_text(aes(label = runs), vjust = -0.4, size = 3.2, colour = "#3a4048") +
-  labs(x = "Number of communities found", y = "Runs (out of 200 seeds)") +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
-  theme_project()
-save_figure(p, "label_propagation_stability.png", width = 6.5, height = 3.6)
+```{r label-propagation-stability, fig.width = 7.5, fig.height = 4.2, fig.cap = fig_caption("Stability of label propagation over 200 seeds.")}
+lp_counts$communities <- factor(lp_counts$communities)
+p <- add_titles(
+  plot_label_propagation_runs(lp_counts),
+  title = sprintf("Label propagation finds %s communities in %d of %d runs", lp_counts$communities[which.max(lp_counts$runs)], max(lp_counts$runs), nrow(lp_runs)),
+  subtitle = sprintf("Number of communities returned by label propagation on the supplied network, one run for each of %d random seeds.", nrow(lp_runs)),
+  width = width_single
+)
+save_figure(p, "label_propagation_stability.png", width = width_single, height = 4.2)
 p
 ```
 
@@ -675,9 +773,16 @@ propagation runs. The two-node components are trivially their own communities. T
 agreement between this partition and the seed-21 label propagation partition is moderate
 (adjusted Rand index `r fmt(igraph::compare(lp_original, greedy, method = "adjusted.rand"))`).
 
-```{r network-plot, fig.width = 8.5, fig.height = 7}
-p <- plot_network(graph, igraph::membership(greedy), seed)
-save_figure(p, "network_communities.png", width = 8.5, height = 7)
+```{r network-plot, fig.width = 9, fig.height = 7.4, fig.cap = fig_caption("The supplied network coloured by community.")}
+small_pairs <- sum(igraph::sizes(greedy) == 2)
+p <- add_titles(
+  plot_network(graph, igraph::membership(greedy), min_degree_label = 6, seed = seed),
+  title = sprintf("The network splits into %s communities, %s of them isolated pairs", tolower(number_words[length(greedy)]), tolower(number_words[small_pairs])),
+  subtitle = sprintf("%d nodes and %d weighted edges; communities from greedy modularity optimisation (modularity %.2f).", igraph::vcount(graph), igraph::ecount(graph), igraph::modularity(greedy)),
+  caption = sprintf("Nodes (S1 to S54) and edge weights are shown as supplied in the data; what they stand for is not documented. Node area is the supplied abundance value (%.1f to %.1f), line width the edge weight (%d to %d). Labels mark nodes with six or more connections.", min(network$nodes$abundance), max(network$nodes$abundance), min(network$edges$weight), max(network$edges$weight)),
+  width = width_wide
+)
+save_figure(p, "network_communities.png", width = width_wide, height = 7.4)
 p
 ```
 
@@ -751,7 +856,7 @@ table lists what was corrected.
 # Reproducibility
 
 ```{r session}
-packages <- c("readxl", "dplyr", "tidyr", "ggplot2", "ggrepel", "patchwork", "scales", "vegan", "permute", "car", "lme4", "igraph", "here", "knitr", "rmarkdown", "openxlsx")
+packages <- c("readxl", "dplyr", "tidyr", "ggplot2", "ggrepel", "patchwork", "scales", "vegan", "permute", "car", "lme4", "igraph", "here", "knitr", "rmarkdown", "kableExtra", "ragg", "openxlsx")
 versions <- data.frame(
   Package = packages,
   Version = vapply(packages, function(p) as.character(utils::packageVersion(p)), character(1)),
