@@ -1,0 +1,25 @@
+Package: ecologicalparametersanalysis
+Type: Project
+Title: Ecological Parameters and Moss Diversity in Forest Plots
+Version: 2.0.0
+Description: Analysis project, not an installable package. This file lists
+    the R packages the analysis needs; exact versions are in renv.lock.
+Depends:
+    R (>= 4.1.0)
+Imports:
+    car,
+    dplyr,
+    ggplot2,
+    ggrepel,
+    here,
+    igraph,
+    knitr,
+    lme4,
+    openxlsx,
+    patchwork,
+    permute,
+    readxl,
+    rmarkdown,
+    scales,
+    tidyr,
+    vegan

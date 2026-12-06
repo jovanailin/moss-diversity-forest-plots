@@ -1,0 +1,3 @@
+"model","constraints","total_inertia","constrained_inertia","proportion_constrained","adjusted_r_squared","permutation_f","permutation_p"
+"All nine constraints",9,3.85693301598967,2.41945904496894,0.627301287042994,0.458170061510918,4.67536783611172,0.001
+"Six constraints",6,3.85693301598967,1.87550204463166,0.486267725380867,0.348044759619437,4.41718283476168,0.001

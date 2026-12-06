@@ -1,0 +1,765 @@
+---
+title: "Ecological parameters and moss diversity in forest plots"
+subtitle: "Descriptive statistics, generalised linear models, canonical correspondence analysis and a community network"
+author: "Milica Stojaković, Marko Vukmirović, Stojan Gavrić, Jovana Ilin"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    theme: null
+    highlight: null
+    self_contained: true
+    df_print: kable
+---
+
+```{=html}
+<style>
+body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 880px; margin: 2em auto; padding: 0 1em; line-height: 1.55; color: #2b3138; }
+h1, h2, h3 { color: #3b6ea5; }
+table { border-collapse: collapse; margin: 1em 0; font-size: 0.92em; }
+th, td { border-bottom: 1px solid #e6e9ed; padding: 4px 10px; text-align: left; }
+th { border-bottom: 2px solid #9aa5b1; }
+img { max-width: 100%; height: auto; }
+code { background: #f3f5f7; padding: 1px 4px; border-radius: 3px; }
+caption { caption-side: top; text-align: left; font-weight: 600; padding-bottom: 4px; }
+</style>
+```
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE, warning = FALSE,
+  dpi = 110, fig.align = "center", dev = "png"
+)
+library(ggplot2)
+
+# All functions live in R/. Paths are relative to the project root.
+for (file in list.files(here::here("R"), pattern = "\\.R$", full.names = TRUE)) source(file)
+
+dir.create(here::here("figures"), showWarnings = FALSE)
+dir.create(here::here("output", "tables"), recursive = TRUE, showWarnings = FALSE)
+
+seed <- 42
+n_permutations <- 999
+set.seed(seed)
+
+# Formatting helpers for inline numbers and tables.
+fmt <- function(x, digits = 2) formatC(x, format = "f", digits = digits)
+fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
+show_table <- function(x, caption = NULL, digits = 3) knitr::kable(x, caption = caption, digits = digits, row.names = FALSE)
+save_table <- function(x, name) utils::write.csv(x, here::here("output", "tables", paste0(name, ".csv")), row.names = FALSE)
+```
+
+# Summary
+
+We analysed 35 forest plots from seven localities (five plots per locality) in which
+`r 55` moss species were recorded together with nine environmental variables. The question
+was which environmental conditions go together with moss diversity and with the species
+composition of the plots.
+
+```{r load-data}
+environment <- load_environment()
+species <- load_species(environment$plot_id)
+environment <- add_diversity(environment, species)
+consistency <- check_data_consistency()
+stopifnot(all(consistency$identical))
+
+# Standardised copy: every numeric predictor has mean 0 and SD 1.
+environment_z <- standardise_predictors(environment, numeric_predictors)
+
+# Predictor sets used throughout.
+all_predictors <- c(numeric_predictors, "forest_type")
+reduced_predictors <- c(
+  "soil_ph", "soil_moisture", "soil_temperature",
+  "herb_cover", "stream_distance", "shrub_count"
+)
+```
+
+The short version of the results:
+
+- Diversity is much higher in the moist plots. Soil moisture alone explains most of the
+  variation in the Shannon index, and it stays the strongest predictor in every model we fitted.
+- Soil moisture, litter cover, the number of woody plants and forest type move together so
+  closely that their separate effects cannot be told apart with these data.
+- Species composition differs clearly between the two forest types, and the constrained
+  ordination (CCA) is supported by permutation tests.
+- The replication is at the level of seven localities, so every plot-level p-value in this
+  report is optimistic. The limitations section says what that means for each result.
+
+# Research question and data
+
+**Research question.** Which ecological parameters of a forest plot are associated with
+(a) the diversity of its moss flora and (b) the composition of the moss community?
+
+## Data
+
+The data were collected by a PhD student at the Faculty of Biology, and we received them
+as Excel sheets. Each row of the environmental table is one sampling plot. Plot IDs
+combine a locality code and a plot number from 1 to 5.
+
+```{r locality-table}
+locality_overview <- summarise_by_locality(environment, c("total_abundance", "richness", "shannon"))
+locality_overview$code <- locality_map$code[match(locality_overview$locality, locality_map$locality)]
+locality_overview <- locality_overview[, c("locality", "code", "forest_type", "plots", "total_abundance", "richness", "shannon")]
+save_table(locality_overview, "locality_overview")
+show_table(
+  setNames(locality_overview, c("Locality", "Code", "Forest type", "Plots", "Mean total abundance", "Mean richness", "Mean Shannon index")),
+  caption = "Localities, forest type and mean moss diversity per plot", digits = 2
+)
+```
+
+The species table has `r nrow(species)` rows (plots) and `r ncol(species)` columns
+(species, written as abbreviated codes such as `Atr_und`). Values are non-negative
+integers between `r min(species)` and `r max(species)`; the sheets do not say whether
+they are counts or cover scores, so we call them abundances.
+`r sum(colSums(species > 0) == 1)` species occur in a single plot, and the most frequent
+species occurs in `r max(colSums(species > 0))` plots. Forest type is constant within a
+locality: four localities are type 1 and three are type 2.
+
+The environmental variables are listed below. The sheets originally carried short codes
+and no units. The column headers were translated to the English names shown here (by
+`data-raw/translate_data.R`, header row only), and the unit column says only what the
+repository states.
+
+```{r variable-table}
+variable_overview <- data.frame(
+  `Original header` = variable_map$original,
+  `Column name` = variable_map$name,
+  Meaning = c(
+    "pH of the top soil layer", "Soil moisture", "Soil temperature",
+    "Cover of herbaceous vascular plants", "Litter cover", "Distance from a stream",
+    "Number of woody plants (trees)", "Number of shrubs", "Forest type (two categories)"
+  ),
+  Unit = c(
+    "pH units", "not recorded", "not recorded", "not recorded", "not recorded",
+    "not recorded", "count", "count", "code 1 or 2"
+  ),
+  check.names = FALSE
+)
+show_table(variable_overview, caption = "Environmental variables, with the original and the current column headers")
+```
+
+The repository contains four copies of the environmental table and two of the species
+table. They hold the same numbers, which the code checks before anything else:
+
+```{r consistency}
+show_table(setNames(consistency, c("Comparison", "Identical")))
+```
+
+## Diversity measures
+
+For each plot we computed species richness $S$ (number of species present) and the
+Shannon index
+
+$$H = -\sum_{i=1}^{S} p_i \ln p_i,$$
+
+where $p_i$ is the share of species $i$ in the total abundance of the plot.
+
+```{r shannon-check}
+shannon_r <- cor(environment$shannon, environment$shannon_supplied)
+shannon_diff <- environment$shannon_supplied - environment$shannon
+```
+
+The data also came with a ready-made Shannon column. It is not exactly reproducible from
+the species table: the supplied values are higher in every plot, by
+`r fmt(min(shannon_diff), 3)` to `r fmt(max(shannon_diff), 3)`
+(mean `r fmt(mean(shannon_diff), 3)`), and the plot with a single recorded individual has
+a supplied value of `r fmt(environment$shannon_supplied[environment$total_abundance == 1], 2)`
+where the formula gives 0. The two versions are almost perfectly correlated
+(r = `r fmt(shannon_r, 3)`). The report uses the index recomputed from the species table,
+because that one can be traced to data in the repository, and repeats the main model with
+the supplied column as a check.
+
+# Methods in brief
+
+**Generalised linear model (GLM).** A GLM relates the expected value of a response
+$y$ to a linear combination of predictors through a link function $g$:
+
+$$g\big(\mathrm{E}[y_i]\big) = \eta_i = \beta_0 + \beta_1 x_{i1} + \dots + \beta_k x_{ik},$$
+
+with the distribution of $y$ chosen from the exponential family. For the Shannon index
+(continuous) we use the Gaussian family with identity link, which is ordinary linear
+regression. For species richness (a count) we use the Poisson family with log link,
+$\ln \mathrm{E}[S_i] = \eta_i$, so $e^{\beta_j}$ is the multiplicative change in expected
+richness per unit of predictor $j$ (a rate ratio). Predictors are standardised to mean 0
+and standard deviation 1, so each coefficient is the change per one standard deviation.
+
+**Mixed model.** Plots from one locality share conditions that we did not measure. A
+random intercept for locality, $y_{ij} = \mathbf{x}_{ij}^\top \boldsymbol\beta + u_j + \varepsilon_{ij}$
+with $u_j \sim N(0, \sigma_u^2)$, lets the model account for that dependence.
+
+**Canonical correspondence analysis (CCA).** CCA is a constrained ordination. It looks
+for axes that are linear combinations of the environmental variables and that separate
+the species' abundance optima as much as possible. Technically it is a weighted
+regression of the chi-square transformed species table on the constraints, followed by
+an eigen-decomposition of the fitted values. The total inertia (the chi-square statistic
+of the species table divided by its grand total) is split into a constrained part,
+explained by the environment, and an unconstrained residual. Because the constrained
+share grows with every added variable, we also report the adjusted $R^2$ and test the
+model, the axes and the terms by permutation.
+
+**Unconstrained ordination and PERMANOVA.** Non-metric multidimensional scaling (NMDS)
+on Bray-Curtis dissimilarities shows the main pattern in composition without using the
+environmental variables. PERMANOVA tests whether groups of plots differ in composition,
+and a dispersion test checks whether a difference could come from unequal spread instead
+of different centroids.
+
+**Network.** The data include a weighted network (nodes and edges). We detect groups of
+densely connected nodes with label propagation, as in the first version, and compare it
+with a deterministic modularity method.
+
+Random seeds are fixed (seed `r seed`), and permutation tests use `r n_permutations`
+permutations unless stated otherwise.
+
+# Descriptive statistics
+
+```{r descriptive-table}
+descriptive <- describe_variables(environment, c(numeric_predictors, "total_abundance", "richness", "shannon"))
+save_table(descriptive, "descriptive_statistics")
+show_table(
+  setNames(descriptive, c("Variable", "n", "Mean", "SD", "Median", "Min", "Max")),
+  caption = "Plot-level summary statistics (n = 35 plots)", digits = 2
+)
+```
+
+```{r environment-by-locality, fig.width = 9.5, fig.height = 5.5}
+p <- plot_by_locality(environment, numeric_predictors)
+save_figure(p, "environment_by_locality.png", width = 9.5, height = 5.5)
+p
+```
+
+The box plots show that most of the variation is between localities, and that the three
+type 2 localities (Vrdnik, Jazak, Kanov Breg) form a distinct group: dry soil, heavy
+litter cover, many woody plants, few shrubs and no recorded distance from a stream.
+
+```{r diversity-by-locality, fig.width = 8, fig.height = 3.6}
+p <- plot_by_locality(environment, c("richness", "shannon")) +
+  facet_wrap(~variable, scales = "free_y", ncol = 2)
+save_figure(p, "diversity_by_locality.png", width = 8, height = 3.6)
+p
+```
+
+```{r forest-type-diversity}
+by_type <- aggregate(
+  environment[, c("richness", "shannon")],
+  list(forest_type = environment$forest_type), mean
+)
+```
+
+Type 1 plots hold on average `r fmt(by_type$richness[1], 1)` species
+(Shannon `r fmt(by_type$shannon[1])`), type 2 plots `r fmt(by_type$richness[2], 1)`
+(Shannon `r fmt(by_type$shannon[2])`).
+
+## Collinearity among the predictors
+
+```{r correlations, fig.width = 7.5, fig.height = 5.8}
+correlation_data <- environment
+correlation_data$forest_type <- as.numeric(correlation_data$forest_type == "Type 2")
+p <- plot_correlation_matrix(correlation_data, all_predictors)
+save_figure(p, "predictor_correlations.png", width = 7.5, height = 5.8)
+p
+correlation_matrix <- cor(correlation_data[, all_predictors])
+```
+
+Soil moisture, litter cover, the number of woody plants and forest type are one block:
+moisture and litter cover correlate at r = `r fmt(correlation_matrix["soil_moisture", "litter_cover"])`,
+litter cover and forest type at r = `r fmt(correlation_matrix["litter_cover", "forest_type"])`,
+moisture and forest type at r = `r fmt(correlation_matrix["soil_moisture", "forest_type"])`.
+Soil pH also follows moisture (r = `r fmt(correlation_matrix["soil_ph", "soil_moisture"])`).
+Any model that contains all of them cannot separate their effects.
+
+# Generalised linear models for diversity
+
+## One predictor at a time
+
+```{r single-predictor-plot, fig.width = 9.5, fig.height = 5}
+p <- plot_response_vs_predictors(environment, "shannon", numeric_predictors)
+save_figure(p, "shannon_vs_predictors.png", width = 9.5, height = 5)
+p
+```
+
+Each panel shows the Shannon index against one predictor with a Gaussian GLM fit and its
+95% confidence band. The table gives the slope per one standard deviation of the
+predictor (for forest type, the difference type 2 minus type 1), with Holm-adjusted
+p-values for the nine tests.
+
+```{r single-predictor-table}
+single <- fit_single_predictor_models(environment_z, "shannon", all_predictors)
+save_table(single, "shannon_single_predictor_models")
+single_show <- data.frame(
+  Predictor = variable_label(single$term),
+  Slope = single$estimate,
+  `95% CI` = sprintf("%.2f to %.2f", single$conf_low, single$conf_high),
+  `R squared` = single$deviance_explained,
+  p = fmt_p(single$p_value),
+  `p (Holm)` = fmt_p(single$p_holm),
+  check.names = FALSE
+)
+show_table(single_show, caption = "Single-predictor Gaussian GLMs for the Shannon index (slopes per 1 SD)", digits = 2)
+s <- function(term, col) single[single$term == term, col]
+```
+
+Taken one at a time, seven of the nine predictors are associated with the Shannon index
+after Holm correction. Soil moisture is the strongest
+(slope `r fmt(s("soil_moisture", "estimate"))` per SD, R² = `r fmt(s("soil_moisture", "deviance_explained"))`),
+followed by forest type and litter cover. Herb cover shows no association at all
+(R² = `r fmt(s("herb_cover", "deviance_explained"), 3)`, p = `r fmt_p(s("herb_cover", "p_value"))`),
+and soil temperature none that survives correction.
+
+These tests are not independent pieces of evidence. Because of the collinearity above,
+moisture, litter cover, woody plants and forest type are largely the same signal seen
+four times.
+
+## Several predictors together
+
+```{r full-model}
+full_model <- fit_glm(environment_z, "shannon", all_predictors)
+full_vif <- vif_table(full_model)
+reduced_model <- fit_glm(environment_z, "shannon", reduced_predictors)
+reduced_vif <- vif_table(reduced_model)
+vif_both <- merge(full_vif, reduced_vif, by = "term", all.x = TRUE, suffixes = c("_full", "_reduced"), sort = FALSE)
+vif_both <- vif_both[match(full_vif$term, vif_both$term), ]
+save_table(vif_both, "shannon_model_vif")
+show_table(
+  data.frame(Predictor = variable_label(vif_both$term), `VIF, all nine predictors` = vif_both$vif_full,
+             `VIF, six predictors` = vif_both$vif_reduced, check.names = FALSE),
+  caption = "Variance inflation factors", digits = 1
+)
+```
+
+With all nine predictors and 35 plots there are fewer than four plots per parameter, and
+the variance inflation factors of soil moisture, litter cover and forest type are above
+10. We therefore keep soil moisture as the single representative of the collinear block
+and drop litter cover, the number of woody plants and forest type. That leaves six
+predictors with all VIFs below 5. The choice of moisture over the other three is a
+modelling decision, not a finding: the data cannot say which of them matters.
+
+```{r reduced-model}
+reduced_coefs <- coefficient_table(reduced_model)
+reduced_r2 <- 1 - reduced_model$deviance / reduced_model$null.deviance
+mixed <- fit_locality_mixed_model(environment_z, "shannon", reduced_predictors)
+supplied_model <- fit_glm(environment_z, "shannon_supplied", reduced_predictors)
+no_j5_model <- fit_glm(environment_z[environment_z$total_abundance > 1, ], "shannon", reduced_predictors)
+
+model_table <- data.frame(
+  Predictor = variable_label(reduced_coefs$term[-1]),
+  `GLM estimate` = reduced_coefs$estimate[-1],
+  `GLM 95% CI` = sprintf("%.2f to %.2f", reduced_coefs$conf_low[-1], reduced_coefs$conf_high[-1]),
+  `GLM p` = fmt_p(reduced_coefs$p_value[-1]),
+  `Mixed estimate` = mixed$coefficients$estimate[-1],
+  `Mixed 95% CI` = sprintf("%.2f to %.2f", mixed$coefficients$conf_low[-1], mixed$coefficients$conf_high[-1]),
+  `Mixed p` = fmt_p(mixed$coefficients$p_value[-1]),
+  check.names = FALSE
+)
+save_table(cbind(model = "gaussian_glm", reduced_coefs), "shannon_glm_coefficients")
+save_table(cbind(model = "mixed_locality", mixed$coefficients), "shannon_mixed_coefficients")
+show_table(model_table, caption = "Shannon index: Gaussian GLM and random-intercept model with six predictors (per 1 SD)", digits = 2)
+rc <- function(term, col) reduced_coefs[reduced_coefs$term == term, col]
+mc <- function(term, col) mixed$coefficients[mixed$coefficients$term == term, col]
+```
+
+```{r coefficient-plot, fig.width = 8, fig.height = 4.5}
+coefficient_plot_data <- rbind(
+  cbind(single[single$term %in% reduced_predictors, c("term", "estimate", "conf_low", "conf_high")], model = "One predictor at a time"),
+  cbind(reduced_coefs[, c("term", "estimate", "conf_low", "conf_high")], model = "Six predictors, GLM"),
+  cbind(mixed$coefficients[, c("term", "estimate", "conf_low", "conf_high")], model = "Six predictors, locality random intercept")
+)
+coefficient_plot_data$model <- factor(coefficient_plot_data$model, levels = unique(coefficient_plot_data$model))
+p <- plot_coefficients(coefficient_plot_data, "Change in Shannon index per 1 SD of the predictor (95% CI)") +
+  guides(colour = guide_legend(nrow = 3), shape = guide_legend(nrow = 3))
+save_figure(p, "shannon_model_coefficients.png", width = 8, height = 4.5)
+p
+```
+
+The six-predictor GLM explains `r fmt(100 * reduced_r2, 1)`% of the variance in the
+Shannon index. Soil moisture has the largest effect: one standard deviation more
+moisture goes with a Shannon index higher by `r fmt(rc("soil_moisture", "estimate"))`
+(95% CI `r fmt(rc("soil_moisture", "conf_low"))` to `r fmt(rc("soil_moisture", "conf_high"))`).
+The number of shrubs (`r fmt(rc("shrub_count", "estimate"))`,
+95% CI `r fmt(rc("shrub_count", "conf_low"))` to `r fmt(rc("shrub_count", "conf_high"))`)
+and distance from a stream (`r fmt(rc("stream_distance", "estimate"))`,
+95% CI `r fmt(rc("stream_distance", "conf_low"))` to `r fmt(rc("stream_distance", "conf_high"))`)
+have smaller positive effects. Soil pH, which looked important on its own, has no effect
+once moisture is in the model (`r fmt(rc("soil_ph", "estimate"))`,
+95% CI `r fmt(rc("soil_ph", "conf_low"))` to `r fmt(rc("soil_ph", "conf_high"))`).
+Herb cover and soil temperature have intervals that include zero.
+
+The random-intercept model gives the same picture. The locality intercept takes
+`r fmt(100 * mixed$icc, 0)`% of the variance left after the fixed effects, the moisture
+effect is `r fmt(mc("soil_moisture", "estimate"))`
+(95% CI `r fmt(mc("soil_moisture", "conf_low"))` to `r fmt(mc("soil_moisture", "conf_high"))`),
+and the shrub and stream-distance effects keep their sign and size.
+
+## Diagnostics
+
+```{r diagnostics, fig.width = 8, fig.height = 3.8}
+p <- plot_glm_diagnostics(reduced_model, labels = environment$plot_id)
+save_figure(p, "shannon_model_diagnostics.png", width = 8, height = 3.8)
+p
+residual_tests <- gaussian_residual_tests(reduced_model)
+residual_tests_no_j5 <- gaussian_residual_tests(no_j5_model)
+no_j5_coefs <- coefficient_table(no_j5_model)
+supplied_coefs <- coefficient_table(supplied_model)
+save_table(residual_tests, "shannon_glm_residual_tests")
+show_table(setNames(residual_tests, c("Check", "Statistic", "p")), caption = "Residual tests for the six-predictor Gaussian GLM")
+```
+
+The residuals are not perfectly normal: the lower tail is heavier than expected
+(Shapiro-Wilk p = `r fmt_p(residual_tests$p_value[1])`), and the score test points to
+some non-constant variance (p = `r fmt_p(residual_tests$p_value[2])`). The largest
+negative residuals belong to plots from Jazak, including J5, where a single individual
+was recorded and the Shannon index is 0. Two checks on how much this matters:
+
+- Without plot J5 the moisture effect is `r fmt(no_j5_coefs$estimate[no_j5_coefs$term == "soil_moisture"])`
+  (95% CI `r fmt(no_j5_coefs$conf_low[no_j5_coefs$term == "soil_moisture"])` to
+  `r fmt(no_j5_coefs$conf_high[no_j5_coefs$term == "soil_moisture"])`), the variance test
+  is no longer significant (p = `r fmt_p(residual_tests_no_j5$p_value[2])`), and the
+  normality test still is (p = `r fmt_p(residual_tests_no_j5$p_value[1])`).
+- With the Shannon column supplied with the data instead of the recomputed one, the
+  moisture effect is `r fmt(supplied_coefs$estimate[supplied_coefs$term == "soil_moisture"])`
+  (95% CI `r fmt(supplied_coefs$conf_low[supplied_coefs$term == "soil_moisture"])` to
+  `r fmt(supplied_coefs$conf_high[supplied_coefs$term == "soil_moisture"])`).
+
+The conclusions do not depend on either choice, but the confidence intervals of the
+Gaussian model should be read as approximate.
+
+## Species richness as a count
+
+```{r richness-model}
+richness_model <- fit_glm(environment_z, "richness", reduced_predictors, family = poisson())
+richness_coefs <- coefficient_table(richness_model, exponentiate = TRUE)
+richness_dispersion <- dispersion_statistic(richness_model)
+richness_deviance <- 1 - richness_model$deviance / richness_model$null.deviance
+save_table(richness_coefs, "richness_poisson_rate_ratios")
+show_table(
+  data.frame(
+    Predictor = variable_label(richness_coefs$term[-1]),
+    `Rate ratio` = richness_coefs$estimate[-1],
+    `95% CI` = sprintf("%.2f to %.2f", richness_coefs$conf_low[-1], richness_coefs$conf_high[-1]),
+    p = fmt_p(richness_coefs$p_value[-1]), check.names = FALSE
+  ),
+  caption = "Species richness: Poisson GLM with log link (rate ratios per 1 SD)", digits = 2
+)
+rr <- function(term, col) richness_coefs[richness_coefs$term == term, col]
+```
+
+Richness is a count, so the Poisson family with a log link is the natural GLM. The
+Pearson dispersion statistic is `r fmt(richness_dispersion)`, below 1, so there is no
+overdispersion and no need for a negative binomial model; if anything the Poisson
+standard errors are conservative. The model explains `r fmt(100 * richness_deviance, 1)`%
+of the deviance. One standard deviation more soil moisture multiplies expected richness
+by `r fmt(rr("soil_moisture", "estimate"))`
+(95% CI `r fmt(rr("soil_moisture", "conf_low"))` to `r fmt(rr("soil_moisture", "conf_high"))`).
+Shrub count and stream distance again have smaller positive effects, and soil pH,
+temperature and herb cover have intervals that include 1. Richness and the Shannon index
+tell the same story.
+
+# Canonical correspondence analysis
+
+```{r cca-fit}
+dca_length <- gradient_length(species)
+cca_full <- fit_cca(species, environment, all_predictors)
+cca_reduced <- fit_cca(species, environment, reduced_predictors)
+cca_summary <- rbind(
+  cbind(model = "All nine constraints", cca_fit_summary(cca_full)),
+  cbind(model = "Six constraints", cca_fit_summary(cca_reduced))
+)
+tests_full <- cca_permutation_tests(cca_full, n_permutations, seed)
+tests_reduced <- cca_permutation_tests(cca_reduced, n_permutations, seed)
+tests_reduced_blocked <- cca_permutation_tests(cca_reduced, n_permutations, seed, blocks = environment$locality)
+cca_summary$permutation_f <- c(tests_full$overall$f, tests_reduced$overall$f)
+cca_summary$permutation_p <- c(tests_full$overall$p_value, tests_reduced$overall$p_value)
+save_table(cca_summary, "cca_model_summary")
+show_table(
+  setNames(cca_summary, c("Model", "Constraints", "Total inertia", "Constrained inertia", "Constrained share", "Adjusted R squared", "Pseudo-F", "Permutation p")),
+  caption = "CCA: inertia explained by the environmental variables"
+)
+```
+
+The first DCA axis is `r fmt(dca_length, 1)` standard deviation units long, well above
+the usual threshold of 4, so species turn over completely along the main gradient and a
+unimodal method such as CCA is appropriate.
+
+The model from the first version uses all nine environmental variables. They account
+for `r fmt(100 * cca_summary$proportion_constrained[1], 1)`% of the total inertia. With
+nine constraints and 35 plots that raw share is inflated; the adjusted value is
+`r fmt(100 * cca_summary$adjusted_r_squared[1], 1)`%. The model as a whole is supported
+by the permutation test (pseudo-F = `r fmt(tests_full$overall$f)`,
+p = `r fmt_p(tests_full$overall$p_value)`).
+
+```{r cca-axes, fig.width = 7, fig.height = 3.8}
+axis_table <- cbind(cca_axis_table(cca_full), pseudo_f = tests_full$axes$f, p_value = tests_full$axes$p_value)
+save_table(axis_table, "cca_full_axes")
+p <- plot_cca_axes(cca_full, tests_full$axes)
+save_figure(p, "cca_axes.png", width = 7, height = 3.8)
+p
+show_table(
+  setNames(axis_table, c("Axis", "Eigenvalue", "Share of total inertia", "Cumulative share", "Pseudo-F", "Permutation p")),
+  caption = "Constrained axes of the nine-variable CCA"
+)
+```
+
+The first axis carries `r fmt(100 * axis_table$proportion_of_total[1], 1)`% of the total
+inertia and the second `r fmt(100 * axis_table$proportion_of_total[2], 1)`%. The forward
+permutation tests support the first `r sum(cumprod(axis_table$p_value < 0.05))` axes.
+
+```{r cca-biplot, fig.width = 8.5, fig.height = 6.5}
+p <- plot_cca_biplot(cca_full, environment, species, n_species = 12)
+save_figure(p, "cca_biplot.png", width = 8.5, height = 6.5)
+p
+biplot_scores <- as.data.frame(vegan::scores(cca_full, display = "bp", choices = 1:2, scaling = "species"))
+biplot_scores <- cbind(variable = variable_label(sub("Type 2$", "", rownames(biplot_scores))), biplot_scores)
+save_table(biplot_scores, "cca_full_biplot_scores")
+bs <- function(v, axis) biplot_scores[biplot_scores$variable == v, axis]
+```
+
+Points are plots, coloured by forest type; boxed labels mark the locality centroids;
+crosses are species, with the twelve most abundant labelled; arrows are the environmental
+variables. The first axis is the forest-type contrast: it separates the three type 2
+localities, on the side of high litter cover and many woody plants, from the four type 1
+localities on the side of high soil moisture (biplot scores on axis 1: forest type
+`r fmt(bs("Forest type", "CCA1"))`, litter cover `r fmt(bs("Litter cover", "CCA1"))`,
+soil moisture `r fmt(bs("Soil moisture", "CCA1"))`). The second axis spreads the type 1
+plots between those farther from a stream (score `r fmt(bs("Distance from stream", "CCA2"))`)
+and the moist plots with higher pH.
+
+```{r cca-terms}
+terms_table <- merge(
+  cca_vif_table(cca_full) |> transform(term = sub("Type 2$", "", term)),
+  tests_full$terms[, c("term", "f", "p_value")], by = "term", sort = FALSE
+)
+reduced_terms <- merge(
+  merge(cca_vif_table(cca_reduced), tests_reduced$terms[, c("term", "f", "p_value")], by = "term", sort = FALSE),
+  setNames(tests_reduced_blocked$terms[, c("term", "p_value")], c("term", "p_within_locality")), by = "term", sort = FALSE
+)
+save_table(terms_table, "cca_full_terms")
+save_table(reduced_terms, "cca_reduced_terms")
+show_table(
+  data.frame(Constraint = variable_label(terms_table$term), VIF = terms_table$vif,
+             `Marginal pseudo-F` = terms_table$f, `Permutation p` = fmt_p(terms_table$p_value), check.names = FALSE),
+  caption = "Nine-variable CCA: collinearity and marginal permutation tests", digits = 2
+)
+```
+
+The marginal tests ask what each variable adds when the other eight are already in the
+model. The variance inflation factors repeat the warning from the GLM section: soil
+moisture, litter cover and forest type are above 10 and soil pH is close to it. For
+those variables a marginal test is a test of the small part that the others do not
+share, so a non-significant result there does not mean the variable is unimportant.
+
+```{r cca-reduced}
+show_table(
+  data.frame(Constraint = variable_label(reduced_terms$term), VIF = reduced_terms$vif,
+             `Marginal pseudo-F` = reduced_terms$f, `Permutation p` = fmt_p(reduced_terms$p_value),
+             `p, permuting within localities` = fmt_p(reduced_terms$p_within_locality), check.names = FALSE),
+  caption = "Six-variable CCA: collinearity and marginal permutation tests", digits = 2
+)
+rt <- function(term, col) reduced_terms[reduced_terms$term == term, col]
+```
+
+With the same six variables as in the GLM, the constrained share is
+`r fmt(100 * cca_summary$proportion_constrained[2], 1)`% (adjusted
+`r fmt(100 * cca_summary$adjusted_r_squared[2], 1)`%), all VIFs are below
+`r ceiling(max(reduced_terms$vif))`, and the first
+`r sum(cumprod(tests_reduced$axes$p_value < 0.05))` axes are supported. Distance from a
+stream and soil moisture have the clearest marginal effects. The last column repeats the
+tests while shuffling plots only within their own locality, which asks whether a variable
+explains composition differences among plots of the same locality. Stream distance
+(p = `r fmt_p(rt("stream_distance", "p_within_locality"))`) and soil moisture
+(p = `r fmt_p(rt("soil_moisture", "p_within_locality"))`) hold up; soil pH and herb
+cover do not, so their effect in the free permutation test comes from differences
+between localities.
+
+# Unconstrained ordination and PERMANOVA
+
+```{r nmds, fig.width = 8, fig.height = 5.8}
+nmds <- run_nmds(species, seed)
+nmds_vectors <- fit_nmds_vectors(nmds, environment, numeric_predictors, n_permutations, seed)
+p <- plot_nmds(nmds, environment, nmds_vectors)
+save_figure(p, "nmds.png", width = 8, height = 5.8)
+p
+vector_table <- data.frame(
+  variable = variable_label(names(nmds_vectors$vectors$r)),
+  r_squared = unname(nmds_vectors$vectors$r),
+  p_value = unname(nmds_vectors$vectors$pvals)
+)
+save_table(vector_table, "nmds_envfit")
+```
+
+The NMDS does not use the environmental variables, so it shows whether the pattern in
+the CCA is in the species data or was imposed by the constraints. With a stress of
+`r fmt(nmds$stress, 3)` the two-dimensional map is a fair representation. It shows the
+same structure: the type 2 localities form a tight group apart from the type 1
+localities, which are more spread out. The arrows are environmental variables fitted to
+the map afterwards; litter cover (R² = `r fmt(vector_table$r_squared[vector_table$variable == "Litter cover"])`)
+and soil moisture (R² = `r fmt(vector_table$r_squared[vector_table$variable == "Soil moisture"])`)
+fit best and point in opposite directions along the first axis.
+
+```{r permanova}
+permanova <- run_permanova_forest_type(species, environment, n_permutations, seed)
+save_table(permanova$permanova, "permanova_forest_type")
+save_table(permanova$dispersion, "dispersion_forest_type")
+show_table(setNames(permanova$permanova, c("Unit of analysis", "R squared", "Pseudo-F", "p")), caption = "PERMANOVA: composition by forest type (Bray-Curtis)")
+show_table(setNames(permanova$dispersion, c("Forest type", "Mean distance to centroid", "F", "p")), caption = "Test of homogeneity of multivariate dispersion")
+```
+
+At plot level, forest type explains `r fmt(100 * permanova$permanova$r_squared[1], 1)`%
+of the variation in composition (p = `r fmt_p(permanova$permanova$p_value[1])`). That
+test treats the 35 plots as independent, although forest type was only observed on seven
+localities. When the five plots of a locality are pooled and whole localities are
+permuted, the test has only 35 possible ways to assign three localities to type 2, so
+its smallest possible p-value is 1/35 = `r fmt(1/35, 3)`. The observed assignment is the
+most extreme of all 35 (p = `r fmt(permanova$permanova$p_value[2], 3)`).
+
+The dispersion test is significant: type 1 plots are more variable in composition (mean
+distance to centroid `r fmt(permanova$dispersion$mean_distance_to_centroid[1])`) than
+type 2 plots (`r fmt(permanova$dispersion$mean_distance_to_centroid[2])`). The PERMANOVA
+result therefore reflects a difference in spread as well as in location. The ordination
+shows that both are real: the type 2 group sits apart, and it is also more homogeneous.
+
+# Community detection on the network
+
+```{r network}
+network <- load_network()
+graph <- build_network(network)
+component_sizes <- sort(igraph::components(graph)$csize, decreasing = TRUE)
+lp_runs <- label_propagation_runs(graph, seeds = 1:200)
+lp_counts <- as.data.frame(table(communities = lp_runs$communities), responseName = "runs")
+greedy <- detect_communities(graph)
+set.seed(21) # the seed used in the first version
+lp_original <- igraph::cluster_label_prop(graph, weights = igraph::E(graph)$weight)
+save_table(lp_runs, "label_propagation_runs")
+save_table(
+  data.frame(node = igraph::V(graph)$name, community = as.integer(igraph::membership(greedy))),
+  "network_communities"
+)
+```
+
+The network sheets contain `r igraph::vcount(graph)` nodes (labelled S1 to S54, each
+with an abundance value) and `r nrow(network$edges)` rows of weighted edges. Every
+connection is listed twice, once in each direction, so the network has
+`r igraph::ecount(graph)` distinct undirected edges. It has
+`r length(component_sizes)` connected components (`r paste(component_sizes, collapse = ", ")` nodes).
+The sheets do not document what the nodes and edge weights stand for, and the node
+abundances cannot be derived from the species table (which has 55 species, not 54), so
+we describe the structure of the network without an ecological interpretation.
+
+Label propagation starts with a unique label on every node and lets each node repeatedly
+adopt the label that carries the most edge weight among its neighbours, until labels stop
+changing. Nodes that end with the same label form a community. The update order and the
+tie-breaking are random, so the result depends on the seed.
+
+```{r label-propagation-stability, fig.width = 6.5, fig.height = 3.6}
+p <- ggplot(lp_counts, aes(communities, runs)) +
+  geom_col(fill = palette_project[["main"]], width = 0.7) +
+  geom_text(aes(label = runs), vjust = -0.4, size = 3.2, colour = "#3a4048") +
+  labs(x = "Number of communities found", y = "Runs (out of 200 seeds)") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
+  theme_project()
+save_figure(p, "label_propagation_stability.png", width = 6.5, height = 3.6)
+p
+```
+
+Over 200 seeds, label propagation returns between `r min(lp_runs$communities)` and
+`r max(lp_runs$communities)` communities, most often
+`r lp_counts$communities[which.max(lp_counts$runs)]`
+(`r max(lp_counts$runs)` of 200 runs), with modularity between
+`r fmt(min(lp_runs$modularity))` and `r fmt(max(lp_runs$modularity))`. The seed used in
+the first version (21) gives `r length(lp_original)` communities with modularity
+`r fmt(igraph::modularity(lp_original))`.
+
+For a result that does not depend on a seed we use greedy modularity optimisation, which
+merges communities step by step as long as modularity increases. It finds
+`r length(greedy)` communities (sizes `r paste(sort(as.vector(igraph::sizes(greedy)), decreasing = TRUE), collapse = ", ")`)
+with modularity `r fmt(igraph::modularity(greedy))`, higher than any of the 200 label
+propagation runs. The two-node components are trivially their own communities. The
+agreement between this partition and the seed-21 label propagation partition is moderate
+(adjusted Rand index `r fmt(igraph::compare(lp_original, greedy, method = "adjusted.rand"))`).
+
+```{r network-plot, fig.width = 8.5, fig.height = 7}
+p <- plot_network(graph, igraph::membership(greedy), seed)
+save_figure(p, "network_communities.png", width = 8.5, height = 7)
+p
+```
+
+# Conclusions
+
+1. Moss diversity is strongly tied to the moisture gradient. Plots with moist soil have
+   more species and a higher Shannon index; this holds for single-predictor models, the
+   multi-predictor GLM, the random-intercept model and the Poisson model for richness.
+2. Soil moisture, litter cover, the number of woody plants and forest type form one
+   gradient in these data. Type 2 forest plots are dry, litter-covered and dense, and
+   poor in mosses. Which of these properties is the cause cannot be decided here.
+3. More shrubs and a larger recorded distance from a stream go with somewhat higher
+   diversity after accounting for moisture.
+4. Soil pH is positively related to diversity on its own, but not once moisture is
+   accounted for. Herb cover is not related to diversity in any model.
+5. Species composition differs between the two forest types, and the environmental
+   variables explain a substantial, permutation-supported part of it
+   (`r fmt(100 * cca_summary$adjusted_r_squared[1], 0)`% adjusted for nine variables,
+   `r fmt(100 * cca_summary$adjusted_r_squared[2], 0)`% for six).
+6. The supplied network splits into about nine communities, a number that both label
+   propagation (in most runs) and greedy modularity optimisation agree on.
+
+# Limitations
+
+- **Sample size.** There are 35 plots and nine correlated predictors. The models with
+  all nine have too many parameters for the data, which is why the report leans on the
+  six-predictor versions and on adjusted measures.
+- **Pseudo-replication.** Plots are nested in seven localities, and forest type is a
+  property of the locality. For anything that varies mainly between localities the
+  effective sample size is closer to 7 than to 35, and plot-level p-values are too small.
+  The random-intercept model and the locality-level PERMANOVA address this in part, but
+  seven groups are few for estimating a between-locality variance.
+- **Confounding.** Forest type, moisture, litter cover and tree density are confounded
+  by design. The data are observational, so none of the associations is evidence of a
+  causal effect.
+- **Variable definitions.** Units are not recorded. Distance from a stream is 0 in 21
+  plots, including every plot in four localities; if 0 stands for "no stream nearby"
+  and not for "at the stream", the variable mixes two things and its positive effect
+  should not be read literally. The meaning of forest type codes 1 and 2 is not documented.
+- **Model assumptions.** The Gaussian model for the Shannon index has residuals with a
+  heavy lower tail. The Shannon index is bounded at zero and one plot sits on that bound.
+- **Rare species.** `r sum(colSums(species > 0) == 1)` of the 55 species occur in one
+  plot. CCA gives rare species in low-abundance plots a lot of weight, so the positions
+  of rare species in the biplot are unstable.
+- **Shannon column.** The supplied Shannon values differ slightly from those recomputed
+  from the species table, for a reason we could not determine.
+- **Network.** What the network nodes and weights represent is not documented in the
+  repository, so the community structure is reported without interpretation.
+
+# What changed from the first version
+
+The first version of this report was written in Serbian as a student project. This
+version was refactored and extended by Jovana Ilin. The scientific content is kept; the
+table lists what was corrected.
+
+| Topic | First version | This version | Effect on conclusions |
+|---|---|---|---|
+| GLM direction | Plots regressed each environmental variable on the Shannon index (index on the horizontal axis) | Shannon index is the response in every model | None on the sign of the relations; slopes now have the intended meaning |
+| GLM output | Only fitted lines on scatter plots; no coefficients, intervals or tests | Coefficients per SD with 95% CI, R², Holm-adjusted p-values | Moisture effect confirmed; pH effect not robust; herb cover effect not supported |
+| Multiple predictors | Each variable on its own | Collinearity checked (VIF), six-predictor model, random intercept for locality | Moisture, litter, tree count and forest type cannot be separated |
+| Count response | Not modelled | Poisson GLM for richness with dispersion check | Same pattern as for the Shannon index |
+| CCA name | Described as canonical correlation analysis | Described as canonical correspondence analysis, which is what `vegan::cca` fits | None |
+| CCA inference | No tests; raw constrained share only | Permutation tests for model, axes and terms; adjusted R²; VIF | Model supported; raw 62.7% reduced to an adjusted value |
+| CCA eigenvalues | Typed into the code by hand | Taken from the fitted model | None |
+| CCA coefficients | Bar chart of regression coefficients on unstandardised variables | Biplot scores | Avoids comparing coefficients across different units |
+| CCA biplot | Scores drawn with two different scalings and an arbitrary multiplier | One scaling for plots, species and arrows | None |
+| Label propagation | One run with one seed; reciprocal edges loaded as parallel edges | 200 seeds, duplicates collapsed, deterministic comparison method | Nine communities remains the typical answer |
+| Data files | Short codes as column headers, mixed file names | English file names and column headers; header row translated by a script, all data cells verified identical | None |
+| File paths | Files read from the working directory, not from `data/` | `here::here()` relative to the project root | Report now runs from a clean clone |
+
+# Reproducibility
+
+```{r session}
+packages <- c("readxl", "dplyr", "tidyr", "ggplot2", "ggrepel", "patchwork", "scales", "vegan", "permute", "car", "lme4", "igraph", "here", "knitr", "rmarkdown", "openxlsx")
+versions <- data.frame(
+  Package = packages,
+  Version = vapply(packages, function(p) as.character(utils::packageVersion(p)), character(1)),
+  row.names = NULL
+)
+show_table(versions, caption = R.version.string)
+```
+
+`openxlsx` is only used by `data-raw/translate_data.R`. The exact package versions are
+also recorded in `renv.lock`. To rebuild this report run
+`rmarkdown::render("analysis.Rmd")` from the project root.

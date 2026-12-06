@@ -1,0 +1,9 @@
+"variable","r_squared","p_value"
+"Soil pH",0.24025558399629,0.01
+"Soil moisture",0.697637093105152,0.001
+"Soil temperature",0.156340554994011,0.075
+"Herb cover",0.0646120320441748,0.36
+"Litter cover",0.779115743985343,0.001
+"Distance from stream",0.349942067571764,0.002
+"Number of woody plants",0.607689559540062,0.001
+"Number of shrubs",0.274659024715085,0.003
