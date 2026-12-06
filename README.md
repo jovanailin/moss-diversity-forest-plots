@@ -158,23 +158,6 @@ modularity 0.50.
 
 ![Model coefficients for the Shannon index](figures/shannon_model_coefficients.png)
 
-## What changed from the first version
-
-| Topic | First version | This version | Did the conclusion change? |
-|---|---|---|---|
-| Language and structure | One Rmd in Serbian, files read from the working directory | English, functions in `R/`, one report, relative paths, fixed seeds, recorded package versions | No |
-| Data files | Short codes as column headers | English file names and headers, translated by a script and verified cell by cell | No |
-| GLM direction | The plots fitted each environmental variable as a function of the Shannon index | The Shannon index is the response | No change in the sign of any relation |
-| GLM results | Fitted lines only, no coefficients or tests. The text named soil moisture, soil pH and herb cover as influential, and said diversity rises with pH, moisture and shrubs | Coefficients with 95% CI, Holm-adjusted p-values, VIF, a mixed model, residual checks | Moisture and shrubs: confirmed. pH: holds only on its own, not next to moisture. Herb cover: not supported |
-| Count data | Not modelled | Poisson GLM for richness with a dispersion check | Same pattern |
-| CCA name | Described as canonical correlation analysis | Canonical correspondence analysis, which is what the code fits | No |
-| CCA inference | Raw constrained share, no tests | Permutation tests, adjusted R squared, VIF, a six-variable model | The model is supported; 62.7% becomes 45.8% after adjustment |
-| CCA plots | Eigenvalues typed in by hand; bar chart of raw regression coefficients; interactive biplots with mixed scalings | Values taken from the model; biplot scores; static biplot with one scaling | No |
-| Unconstrained check | None | NMDS, PERMANOVA and a dispersion test | Supports the CCA pattern |
-| Label propagation | One run with one seed; each edge loaded twice | 200 seeds, duplicate edges collapsed, a deterministic method for comparison | Nine communities remains the typical answer |
-| Shannon index | Column supplied with the data | Recomputed from the species table (r = 0.999 with the supplied column) | No |
-| Report size | About 5 MB of HTML with interactive widgets | 2.8 MB of HTML with static figures, numbered tables and a floating table of contents | No |
-
 ## How to reproduce
 
 1. Clone the repository and open `ecological_parameters_analysis.Rproj` in RStudio, or
@@ -264,5 +247,3 @@ The analysis was done by a team of students for a PhD student at the Faculty of 
 - Marko Vukmirović
 - Stojan Gavrić
 - Jovana Ilin
-
-The refactoring, translation and the added analyses in this version are by Jovana Ilin.
